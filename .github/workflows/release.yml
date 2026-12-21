@@ -1,10 +1,14 @@
 name: release
 
-# Publishes a GitHub Release with the single jar (+ SHA-256) for the version in pom.xml.
+# Publishes a GitHub Release for the version in pom.xml:
 #  - push to main: releases v<pom version> if .github/release/v<version>.md exists and that release does not exist yet
 #    (so a release is cut by bumping the version in pom.xml and adding its release notes);
 #  - push of a tag vX.Y.Z: releases that tag (it must match the pom version);
 #  - manual run (workflow_dispatch): same as push to main.
+#
+# The release contains the cross-platform jar (Java 17+ required), its SHA-256, and portable bundles with a bundled
+# Java runtime for Windows, Linux and macOS (no JRE install needed). jpackage can only build for its host OS, so the
+# portable bundles are built in a matrix and attached only after all of them succeeded. The jar is built last on Linux.
 on:
   push:
     branches: [main]
@@ -19,10 +23,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  plan:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@v5
 
@@ -34,11 +40,13 @@ jobs:
 
       - name: Decide what to release
         id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
           tag="v$version"
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match pom version $version"; exit 1
           fi
@@ -53,22 +61,90 @@ jobs:
           fi
           echo "Releasing $tag"; echo "go=true" >> "$GITHUB_OUTPUT"
 
+  portable:
+    name: Portable (${{ matrix.platform }})
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-latest
+            platform: linux
+          - os: macos-latest
+            platform: macos
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
       # tests already ran on PostgreSQL 11 and 16 for this commit in the build workflow
       - name: Build jar
-        if: steps.plan.outputs.go == 'true'
+        run: mvn -B -ntp -DskipTests package
+
+      - name: Build portable bundle
+        run: node .github/scripts/build-portable.mjs --version ${{ needs.plan.outputs.version }}
+
+      - name: Upload portable bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: portable-${{ matrix.platform }}
+          path: target/portable/dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [plan, portable]
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build jar
         run: mvn -B -ntp clean package -DskipTests
 
-      - name: Checksum
-        if: steps.plan.outputs.go == 'true'
+      - name: Checksum jar
         working-directory: target
         run: sha256sum "VodianoyBase-$VERSION.jar" > "VodianoyBase-$VERSION.jar.sha256" && cat "VodianoyBase-$VERSION.jar.sha256"
 
+      - name: Download portable bundles
+        uses: actions/download-artifact@v4
+        with:
+          path: target/portable-assets
+          pattern: portable-*
+          merge-multiple: true
+
       - name: Publish release
-        if: steps.plan.outputs.go == 'true'
         run: |
           notes=".github/release/$TAG.md"
           [ -f "$notes" ] || notes=/dev/null
+          shopt -s nullglob
+          portable=(target/portable-assets/*)
+          if [ ${#portable[@]} -eq 0 ]; then
+            echo "::error::No portable bundles were downloaded"; exit 1
+          fi
           # creates the tag on this commit when it does not exist yet
           gh release create "$TAG" \
-            "target/VodianoyBase-$VERSION.jar" "target/VodianoyBase-$VERSION.jar.sha256" \
+            "target/VodianoyBase-$VERSION.jar" "target/VodianoyBase-$VERSION.jar.sha256" "${portable[@]}" \
             --target "$GITHUB_SHA" --title "VodianoyBase $TAG" --notes-file "$notes"

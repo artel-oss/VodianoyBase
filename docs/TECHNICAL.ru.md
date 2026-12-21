@@ -354,6 +354,28 @@ view, последовательности (и последовательнос�
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
 
+## Изменения v1.10.2
+
+**Portable-сборки со встроенной Java (без установки JRE).** Добавлен `.github/scripts/build-portable.mjs`: после
+`mvn -DskipTests package` он вызывает `jpackage --type app-image` из текущего JDK для своей ОС (Windows/Linux/macOS),
+добавляет `LICENSE`, `NOTICE`, `README-PORTABLE.txt` и `pgvc-environments.json`-путь через java-option, затем пишет
+`VodianoyBase-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz` и `.sha256` в `target/portable/dist/`.
+
+- Runtime собирается jlink'ом из набора модулей приложения (`java.base,java.logging,java.sql,java.naming,
+  java.management,java.instrument,java.security.jgss,jdk.unsupported,jdk.crypto.ec,jdk.localedata,java.desktop,
+java.xml,jdk.zipfs,jdk.charsets,java.prefs`), без компилятора/отладчика/JShell. Windows-архив ~58.6 МБ (распакованный
+~131 МБ на JDK21), обычный jar остаётся ~24 МБ.
+- `--java-options -Dpgvc.environments-file=$APPDIR/.../pgvc-environments.json`: portable-конфиг не зависит от CWD
+  (Windows: `$APPDIR/../`, рядом с exe; Linux: `$APPDIR/../../`, корень portable-папки; macOS: `$APPDIR/../../../`,
+  рядом с `.app`). На Windows включён `--win-console`: окно консоли показывает лог и служит способом остановки.
+- `release.yml` разделён на jobs: `plan` (версия/тег/решение) → `portable` (matrix windows-latest, ubuntu-latest,
+  macos-latest; Java 17 + Node 20) → `release` (jar, `.sha256`, скачанные portable-артефакты; `gh release create`).
+  Если portable-сборка не удалась, релиз не публикуется. `build.yml` на PostgreSQL 16 дополнительно запускает
+  `build-portable.mjs` на Ubuntu, чтобы Linux-упаковка проверялась в PR.
+- Проверено локально на Windows: jpackage app-image, zip 1.10.2 (~58.6 МБ), распаковка, запуск `VodianoyBase.exe`
+  из другой рабочей директории без системной Java; прочитан `pgvc-environments.json` рядом с exe. Linux проверяется
+  в CI; macOS-архив собирает matrix (код упаковки тот же tar.gz).
+
 ## Изменения v1.10.1
 
 **Workspace-вкладки: изоляция независимых баз.** В `pgvc-environments.json` появились `workspaces` и
@@ -1166,6 +1188,27 @@ statement_timeout`), шаг с `CREATE/DROP INDEX CONCURRENTLY`, `REINDEX … CO
 передаются как есть. Описания изменений и предупреждения Diff Engine (`new table`, `renamed from …`) пока только
 на английском.
 
+## Portable-сборка (со встроенной Java)
+
+`VodianoyBase-<version>.jar` остаётся лёгким кросс-платформенным артефактом для Java 17+. Для машин без JRE
+публикуются архивы `VodianoyBase-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz` со встроенным jlink-runtime.
+`jpackage` собирает только под свою ОС, поэтому `.github/workflows/release.yml` запускает матрицу
+`windows-latest` / `ubuntu-latest` / `macos-latest` и публикует все архивы вместе с jar только после успеха всех
+сборок. `.github/scripts/build-portable.mjs` — единая точка сборки:
+
+```bash
+mvn -B -ntp -DskipTests package
+node .github/scripts/build-portable.mjs        # -> target/portable/dist/
+```
+
+Скрипт кладёт jar в `jpackage --type app-image`, передаёт список модулей из `MODULES`, добавляет
+`README-PORTABLE.txt`, `LICENSE`, `NOTICE`, архивирует папку (`Compress-Archive` в Windows, `tar -czf` в Linux/macOS)
+и пишет `.sha256`. Java-опция `-Dpgvc.environments-file=$APPDIR/.../pgvc-environments.json` задаёт расположение
+конфигурации относительно приложения, а не рабочей папки: Windows — рядом с exe, Linux — корень portable-папки,
+macOS — рядом с `.app`. На Windows `--win-console` оставляет окно лога и остановки. Нужен полный JDK 17+ с
+`jpackage`; Node 20 — только для запуска скрипта. Код-подпись пока не настроена (SmartScreen/Gatekeeper могут
+попросить подтверждение).
+
 ## Тесты
 
 ```bash
@@ -1177,6 +1220,8 @@ PGVC_TEST_USER=postgres PGVC_TEST_PASSWORD=... mvn test   # + интеграци
 Интеграционные тесты создают свои базы (`pgvc_step*`) и роль, поэтому нужен суперпользователь.
 CI (`.github/workflows/build.yml`) прогоняет всё на PostgreSQL 11 и 16, проверяет типы TypeScript, запускает собранный
 jar и проходит основные сценарии UI в браузере (Playwright): коммит, push, Mode B и откат.
+На PostgreSQL 16 дополнительно запускается `build-portable.mjs` на Ubuntu — Linux-упаковка проверяется в PR;
+Windows-архив проверен локально распаковкой и запуском без системной Java.
 
 ## Центр документации (Шаг 13)
 
