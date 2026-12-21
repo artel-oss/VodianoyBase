@@ -1,6 +1,6 @@
 # VodianoyBase — User and Architecture Manual
 
-Version 1.10.1. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
+Version 1.10.2. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
 Russian): [TECHNICAL.ru.md](TECHNICAL.ru.md).
 
 The same manual is built into the UI: the **📖 Docs** button in the top bar (works offline — on an isolated site the
@@ -195,7 +195,7 @@ commits of another project never appear in the graph and are not required for op
 
 ### 2.1. First start
 
-1. **Start the application:** `java -jar VodianoyBase-1.10.1.jar` and open http://localhost:8765.
+1. **Start the application:** `java -jar VodianoyBase-1.10.2.jar` and open http://localhost:8765.
 2. **Add an environment:** **Environments → Add environment**: name, badge color, **Host**, **Port**, user, password
    → **Load databases**. The databases of the server (with comments) appear on the left, the schemas of the
    picked database on the right: tick the ones to track or keep **All schemas** (schemas created later are tracked
@@ -206,6 +206,15 @@ commits of another project never appear in the graph and are not required for op
 4. **First commit (baseline):** an existing schema shows up as the **Working Tree (Uncommitted Changes)** node with
    all objects. Select it and press **Commit Changes** with the message "Baseline". The database is now under
    version control.
+
+**Portable build without Java.** If the machine has no JRE/JDK, download the archive for your OS from Releases:
+`VodianoyBase-<version>-windows-x64.zip`, `...-linux-x64.tar.gz` or `...-macos-<arch>.tar.gz`. Extract and start:
+Windows — `VodianoyBase.exe` (keep the console window open), Linux — `bin/VodianoyBase`, macOS — open
+`VodianoyBase.app`. Java is bundled, nothing needs to be installed. Open http://localhost:8765.
+The portable launcher keeps `pgvc-environments.json` next to the application, not in the directory it was started from:
+next to the exe on Windows, in the root of the portable folder on Linux, next to `VodianoyBase.app` on macOS. Override
+it with `--pgvc.environments-file=…`. The regular `VodianoyBase-<version>.jar` remains for machines with Java 17+. The
+bundles are not code-signed yet: SmartScreen or Gatekeeper may ask for confirmation.
 
 > **Warning.** Connections are stored in `pgvc-environments.json` next to the jar, passwords in plain text. Do not
 > publish this file or add it to Git. By default the application listens on `127.0.0.1` only.
@@ -683,7 +692,7 @@ applied.
 | Initialize: "needs a SUPERUSER" | a superuser initializes once; afterwards an ordinary role is enough |
 | DDL does not appear in the log | check the triggers: `SELECT evtname, evtenabled FROM pg_event_trigger WHERE evtname LIKE 'pgvc%';` (`D` = disabled: `ALTER EVENT TRIGGER pgvc_ddl_trigger ENABLE;`) |
 | "Cannot connect" | JDBC URL, network, `pg_hba.conf`; **Test connection** shows the driver error |
-| Port 8765 is busy | `java -jar VodianoyBase-1.10.1.jar --server.port=9000` |
+| Port 8765 is busy | `java -jar VodianoyBase-1.10.2.jar --server.port=9000` |
 | The UI must be opened from another machine | `--server.address=0.0.0.0` (the UI has no authentication — internal networks only) |
 
 ### 5.4. Manual changes to the `_pgvc` schema

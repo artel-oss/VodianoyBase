@@ -65,6 +65,10 @@ jobs:
           PGVC_TEST_PASSWORD: postgres
         run: .github/scripts/smoke-jar.sh
 
+      - name: Smoke-test the portable Linux build
+        if: matrix.postgres == '16'
+        run: node .github/scripts/build-portable.mjs
+
       - name: UI screenshots (Playwright)
         if: matrix.postgres == '16' && github.event_name == 'push'
         env:
