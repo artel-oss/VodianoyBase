@@ -13,7 +13,7 @@ a commit graph and moves changes between Dev, Stage, Prod and isolated customer 
 
 ### Why
 
-- **No Docker, single JAR** — `java -jar VodianoyBase-1.10.0.jar`, the UI is built in; nothing to install on the servers.
+- **No Docker, single JAR** — `java -jar VodianoyBase-1.10.1.jar`, the UI is built in; nothing to install on the servers.
 - **GitKraken-style graph** — commits of all environments in one graph, colored badges show where every database is.
 - **Captures changes from any IDE** — event triggers log the DDL of DBeaver / pgAdmin / DataGrip; a **Working Tree**
   node shows what is not committed yet, with ready UP / DOWN SQL and partial commits of selected changes. Tick changes
@@ -38,6 +38,9 @@ a commit graph and moves changes between Dev, Stage, Prod and isolated customer 
   are `SET SCHEMA` instead of drop/create, derived FK/DEFAULT changes of a move are not reported, owned sequences and
   partitions are grouped with their table, and PostgreSQL 14–17 view deparser differences do not mark unchanged views
   as modified.
+- **Workspace tabs** — group environments of one database or project under a named tab: each workspace has its own
+  graph, branches, environments, diff and remembered active environment, so another database's commits never mix in.
+  Create/rename tabs, move an environment to another workspace, and delete only empty workspaces.
 - Also: N-database matrix, ignore rules, reference data (dictionary rows), Git folder export, CLI for CI/CD,
   Russian and English UI with a built-in manual (**📖 Docs**).
 
@@ -47,9 +50,9 @@ Requirements: **Java 17+**, **PostgreSQL 11+**, a **SUPERUSER** once per databas
 the event triggers (afterwards an ordinary role is enough).
 
 ```bash
-# download VodianoyBase-1.10.0.jar from the Releases page, or build it:
-mvn clean package                        # tests + UI -> target/VodianoyBase-1.10.0.jar
-java -jar target/VodianoyBase-1.10.0.jar     # then open http://localhost:8765
+# download VodianoyBase-1.10.1.jar from the Releases page, or build it:
+mvn clean package                        # tests + UI -> target/VodianoyBase-1.10.1.jar
+java -jar target/VodianoyBase-1.10.1.jar     # then open http://localhost:8765
 ```
 
 1. **Environments → Add environment** — host / port (or JDBC URL), user, password → **Load databases** → pick the
@@ -83,7 +86,7 @@ VodianoyBase хранит историю схемы PostgreSQL **в самой �
 
 ### Преимущества
 
-- **Без Docker, один JAR** — `java -jar VodianoyBase-1.10.0.jar`, интерфейс встроен; на серверы ничего не ставится.
+- **Без Docker, один JAR** — `java -jar VodianoyBase-1.10.1.jar`, интерфейс встроен; на серверы ничего не ставится.
 - **Граф в стиле GitKraken** — коммиты всех окружений в одном графе, цветные бейджи показывают, где каждая база.
 - **Изменения из любой IDE** — event triggers записывают DDL из DBeaver / pgAdmin / DataGrip; узел **Working Tree**
   показывает незакоммиченное с готовыми UP / DOWN SQL и позволяет закоммитить только выбранные изменения. Галочки
@@ -107,6 +110,10 @@ VodianoyBase хранит историю схемы PostgreSQL **в самой �
   перенос схемы — это `SET SCHEMA`, а не drop/create, производные FK/DEFAULT от переноса не показываются, sequence и
   партиции группируются со своей таблицей, а косметика deparser представлений PostgreSQL 14–17 не делает
   неизменённые view изменёнными.
+- **Вкладки workspace** — объединяют окружения одной базы или проекта под именованной вкладкой: у каждого workspace
+  свой граф, ветки, окружения, список изменений и запомненное активное окружение, поэтому коммиты другой базы
+  никогда не смешиваются с ними. Вкладки можно создавать и переименовывать, окружение — переносить в другой
+  workspace, а удалять — только пустые workspace.
 - А также: матрица N баз, правила игнорирования, справочники (строки таблиц), экспорт в Git-папку, CLI для CI/CD,
   интерфейс на русском и английском со встроенным руководством (**📖 Руководство**).
 
@@ -116,9 +123,9 @@ VodianoyBase хранит историю схемы PostgreSQL **в самой �
 triggers (дальше достаточно обычной роли).
 
 ```bash
-# скачайте VodianoyBase-1.10.0.jar со страницы Releases или соберите:
-mvn clean package                        # тесты + интерфейс -> target/VodianoyBase-1.10.0.jar
-java -jar target/VodianoyBase-1.10.0.jar     # затем откройте http://localhost:8765
+# скачайте VodianoyBase-1.10.1.jar со страницы Releases или соберите:
+mvn clean package                        # тесты + интерфейс -> target/VodianoyBase-1.10.1.jar
+java -jar target/VodianoyBase-1.10.1.jar     # затем откройте http://localhost:8765
 ```
 
 1. **Окружения → Добавить окружение** — хост / порт (или JDBC URL), пользователь, пароль → **Загрузить список БД** →

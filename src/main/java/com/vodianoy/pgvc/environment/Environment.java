@@ -33,6 +33,9 @@ public class Environment {
     /** Stable identifier derived from the name (e.g. "dev", "prod-eu"). */
     private String id;
 
+    /** Workspace tab this environment belongs to (missing in files of versions before 1.10.1 = default). */
+    private String workspaceId;
+
     /** Display name. */
     private String name;
 

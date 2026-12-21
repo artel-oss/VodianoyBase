@@ -6,6 +6,7 @@ import type {
   EnvironmentView,
   GlobalGraph,
   PgVcStatus,
+  WorkspaceView,
   WorkingTreeStatus,
 } from '../api/types';
 
@@ -21,6 +22,8 @@ export interface RefreshTiming {
 }
 
 export interface AppData {
+  workspaces: WorkspaceView[];
+  activeWorkspace: WorkspaceView | null;
   environments: EnvironmentView[];
   activeEnv: EnvironmentView | null;
   graph: GlobalGraph | null;
@@ -37,10 +40,12 @@ export interface AppData {
   timing: RefreshTiming | null;
   refresh: () => Promise<void>;
   setActive: (id: string) => Promise<void>;
+  setActiveWorkspace: (id: string) => Promise<void>;
 }
 
 /** Loads everything the main screen shows and keeps the DDL audit log fresh. */
 export function useAppData(onError: (message: string) => void): AppData {
+  const [workspaces, setWorkspaces] = useState<WorkspaceView[]>([]);
   const [environments, setEnvironments] = useState<EnvironmentView[]>([]);
   const [graph, setGraph] = useState<GlobalGraph | null>(null);
   const [status, setStatus] = useState<PgVcStatus | null>(null);
@@ -103,10 +108,13 @@ export function useAppData(onError: (message: string) => void): AppData {
     const started = performance.now();
     lastServer.current = { serverMs: null, introspectionMs: null };
     try {
-      const [envs, g] = await Promise.all([api.environments(), api.graph()]);
-      setEnvironments(envs);
+      const [envs, ws, g] = await Promise.all([api.environments(), api.workspaces(), api.graph()]);
+      setWorkspaces(ws);
+      const activeWorkspace = ws.find((w) => w.active) ?? ws[0] ?? null;
+      const visible = activeWorkspace ? envs.filter((e) => e.workspaceId === activeWorkspace.id) : envs;
+      setEnvironments(visible);
       setGraph(g);
-      await loadActive(envs.find((e) => e.active) ?? envs[0] ?? null);
+      await loadActive(visible.find((e) => e.active) ?? visible[0] ?? null);
       setTiming({ totalMs: Math.round(performance.now() - started), ...lastServer.current, at: Date.now() });
     } catch (e) {
       onErrorRef.current((e as Error).message);
@@ -119,6 +127,18 @@ export function useAppData(onError: (message: string) => void): AppData {
     async (id: string) => {
       try {
         await api.activate(id);
+      } catch (e) {
+        onErrorRef.current((e as Error).message);
+      }
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const setActiveWorkspace = useCallback(
+    async (id: string) => {
+      try {
+        await api.activateWorkspace(id);
       } catch (e) {
         onErrorRef.current((e as Error).message);
       }
@@ -166,9 +186,10 @@ export function useAppData(onError: (message: string) => void): AppData {
   }, [status?.initialized, status?.reachable, status?.environmentId]);
 
   const activeEnv = environments.find((e) => e.active) ?? environments[0] ?? null;
+  const activeWorkspace = workspaces.find((w) => w.active) ?? workspaces[0] ?? null;
   return {
-    environments, activeEnv, graph, status, workingTree, snapshot, auditLog, loading,
-    schemaLoading: loading || schemaLoading, envError, timing, refresh, setActive,
+    workspaces, activeWorkspace, environments, activeEnv, graph, status, workingTree, snapshot, auditLog, loading,
+    schemaLoading: loading || schemaLoading, envError, timing, refresh, setActive, setActiveWorkspace,
   };
 }
 

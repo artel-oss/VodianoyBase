@@ -8,6 +8,7 @@ import {
   type EnvironmentInput,
   type EnvironmentView,
   type PgVcStatus,
+  type WorkspaceView,
 } from '../api/types';
 import { DatabaseSchemaPicker } from './DatabaseSchemaPicker';
 import { Modal } from './Modal';
@@ -16,6 +17,7 @@ import { useToast } from './Toasts';
 
 interface Props {
   environments: EnvironmentView[];
+  workspaces: WorkspaceView[];
   onChanged: () => void;
   onClose: () => void;
 }
@@ -25,8 +27,9 @@ const PALETTE = ['#22c55e', '#3b82f6', '#f59e0b', '#ef4444', '#a855f7', '#14b8a6
 /** Server (host / port / database + browser) or a hand-written JDBC URL (multi-host, special parameters). */
 type ConnectionMode = 'server' | 'jdbc';
 
-function emptyForm(index: number): EnvironmentInput {
+function emptyForm(index: number, workspaceId?: string): EnvironmentInput {
   return {
+    workspaceId,
     name: '',
     host: 'localhost',
     port: 5432,
@@ -43,6 +46,7 @@ function emptyForm(index: number): EnvironmentInput {
 function toForm(env: EnvironmentView): EnvironmentInput {
   return {
     id: env.id,
+    workspaceId: env.workspaceId,
     name: env.name,
     host: env.host ?? '',
     port: env.port ?? 5432,
@@ -63,11 +67,12 @@ function modeOf(env: EnvironmentView | null): ConnectionMode {
   return !env.host || hosts.includes(',') ? 'jdbc' : 'server';
 }
 
-export function EnvironmentsModal({ environments, onChanged, onClose }: Props) {
+export function EnvironmentsModal({ environments, workspaces, onChanged, onClose }: Props) {
   const toast = useToast();
   const { t } = useI18n();
+  const activeWorkspaceId = workspaces.find((w) => w.active)?.id ?? workspaces[0]?.id;
   const [selectedId, setSelectedId] = useState<string | null>(environments[0]?.id ?? null);
-  const [form, setForm] = useState<EnvironmentInput>(environments[0] ? toForm(environments[0]) : emptyForm(0));
+  const [form, setForm] = useState<EnvironmentInput>(environments[0] ? toForm(environments[0]) : emptyForm(0, activeWorkspaceId));
   const [test, setTest] = useState<ConnectionTestResult | null>(null);
   const [status, setStatus] = useState<PgVcStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,7 +87,7 @@ export function EnvironmentsModal({ environments, onChanged, onClose }: Props) {
 
   function select(env: EnvironmentView | null) {
     setSelectedId(env?.id ?? null);
-    setForm(env ? toForm(env) : emptyForm(environments.length));
+    setForm(env ? toForm(env) : emptyForm(environments.length, activeWorkspaceId));
     setMode(modeOf(env));
     setTest(null);
   }
@@ -128,6 +133,11 @@ export function EnvironmentsModal({ environments, onChanged, onClose }: Props) {
     run(async () => {
       const saved = selectedId ? await api.updateEnvironment(selectedId, payload()) : await api.addEnvironment(payload());
       toast.success(t('environments.saved', { name: saved.name }));
+      if (saved.workspaceId !== activeWorkspaceId) {
+        onChanged();
+        onClose();
+        return;
+      }
       setSelectedId(saved.id);
       setForm(toForm(saved));
       onChanged();
@@ -172,6 +182,17 @@ export function EnvironmentsModal({ environments, onChanged, onClose }: Props) {
             void save();
           }}
         >
+          <label>
+            <span className="label">{t('environments.workspace')}</span>
+            <select className="input" {...field('workspaceId')} disabled={workspaces.length < 2}>
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id} className="bg-kraken-panel">
+                  {w.name}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-[11.5px] text-gray-500">{t('environments.workspaceHint')}</span>
+          </label>
           <div className="grid grid-cols-[1fr_auto] gap-3">
             <label>
               <span className="label">{t('environments.name')}</span>

@@ -155,6 +155,111 @@ class EnvironmentManagerServiceTest {
         assertThat(result.message()).isNotBlank();
     }
 
+    // ------------------------------------------------------------------ v1.10.1: workspace tabs
+
+    @Test
+    void workspaceTabsIsolateEnvironmentsAndRememberActiveEnvironment() {
+        service.addEnvironment(env("Dev"));
+        service.addEnvironment(env("Prod"));
+        service.activateEnvironment("prod");
+
+        Workspace scada = service.addWorkspace("SCADA");
+
+        assertThat(scada.getId()).isEqualTo("scada");
+        assertThat(service.getActiveWorkspace()).map(Workspace::getId).contains("scada");
+        assertThat(service.getActiveEnvironment()).isEmpty();
+        assertThat(service.listActiveWorkspaceEnvironments()).isEmpty();
+
+        Environment scadaDev = service.addEnvironment(env("SCADA Dev"));
+        assertThat(scadaDev.getWorkspaceId()).isEqualTo("scada");
+        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("scada-dev");
+        assertThat(service.listActiveWorkspaceEnvironments()).extracting(Environment::getId).containsExactly("scada-dev");
+        assertThat(service.listEnvironments()).extracting(Environment::getId).containsExactly("dev", "prod", "scada-dev");
+
+        service.activateWorkspace("default");
+        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("prod");
+        assertThat(service.listActiveWorkspaceEnvironments()).extracting(Environment::getId).containsExactly("dev", "prod");
+
+        service.activateWorkspace("scada");
+        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("scada-dev");
+
+        EnvironmentManagerService reloaded = newService();
+        assertThat(reloaded.getActiveWorkspace()).map(Workspace::getId).contains("scada");
+        assertThat(reloaded.getActiveEnvironment()).map(Environment::getId).contains("scada-dev");
+        assertThat(reloaded.listWorkspaceViews()).extracting(WorkspaceView::name).containsExactly("Default", "SCADA");
+        assertThat(reloaded.listWorkspaceViews()).extracting(WorkspaceView::environmentCount).containsExactly(2, 1);
+        reloaded.destroy();
+    }
+
+    @Test
+    void environmentCanBeMovedBetweenWorkspaces() {
+        service.addEnvironment(env("Dev"));
+        service.addEnvironment(env("Prod"));
+        service.activateEnvironment("dev");
+
+        service.addWorkspace("Billing");
+        service.addEnvironment(env("Billing DB"));
+
+        Environment dev = service.getEnvironment("dev");
+        Environment moved = service.updateEnvironment("dev", dev.toBuilder().workspaceId("billing").build());
+
+        assertThat(moved.getWorkspaceId()).isEqualTo("billing");
+        assertThat(service.getWorkspaceView("default").environmentCount()).isEqualTo(1);
+        assertThat(service.getWorkspaceView("default").activeEnvironmentId()).isEqualTo("prod");
+        assertThat(service.getWorkspaceView("billing").environmentCount()).isEqualTo(2);
+        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("billing-db");
+        assertThat(service.listActiveWorkspaceEnvironments()).extracting(Environment::getId)
+                .containsExactlyInAnyOrder("billing-db", "dev");
+
+        service.updateEnvironment("dev", dev.toBuilder().workspaceId("default").build());
+        assertThat(service.getWorkspaceView("billing").environmentCount()).isEqualTo(1);
+        assertThat(service.getWorkspaceView("default").environmentCount()).isEqualTo(2);
+        assertThat(service.getWorkspaceView("default").activeEnvironmentId()).isEqualTo("prod");
+    }
+
+    @Test
+    void workspaceNamesAndDeleteRules() {
+        service.addEnvironment(env("Dev"));
+        assertThatThrownBy(() -> service.deleteWorkspace("default"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("workspace.last"));
+
+        Workspace scada = service.addWorkspace("SCADA");
+        assertThat(service.getActiveEnvironment()).isEmpty();
+        assertThatThrownBy(() -> service.renameWorkspace(scada.getId(), " "))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("workspace.nameRequired"));
+        assertThatThrownBy(() -> service.addWorkspace("scada"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("workspace.nameExists"));
+        assertThat(service.renameWorkspace(scada.getId(), "Scada Mode").getName()).isEqualTo("Scada Mode");
+
+        service.activateWorkspace("default");
+        service.deleteWorkspace("scada");
+        assertThat(service.listWorkspaceViews()).extracting(WorkspaceView::id).containsExactly("default");
+        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("dev");
+
+        Workspace billing = service.addWorkspace("Billing");
+        service.addEnvironment(env("Billing DB"));
+        assertThatThrownBy(() -> service.deleteWorkspace(billing.getId()))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("workspace.notEmpty"));
+    }
+
+    @Test
+    void legacyFileBecomesTheDefaultWorkspace() throws Exception {
+        Files.writeString(dir.resolve("pgvc-environments.json"), """
+                {"activeEnvironmentId": "dev", "environments": [
+                  {"id": "dev", "name": "Dev", "jdbcUrl": "jdbc:postgresql://127.0.0.1:1/dev"},
+                  {"id": "prod", "name": "Prod", "jdbcUrl": "jdbc:postgresql://127.0.0.1:1/prod"}]}
+                """);
+
+        EnvironmentManagerService old = newService();
+
+        assertThat(old.listWorkspaceViews()).extracting(WorkspaceView::id).containsExactly("default");
+        assertThat(old.listWorkspaceViews()).extracting(WorkspaceView::activeEnvironmentId).containsExactly("dev");
+        assertThat(old.getEnvironment("dev").getWorkspaceId()).isEqualTo("default");
+        assertThat(old.getEnvironment("prod").getWorkspaceId()).isEqualTo("default");
+        assertThat(old.getActiveEnvironment()).map(Environment::getId).contains("dev");
+        old.destroy();
+    }
+
     // ------------------------------------------------------------------ v1.9.1: server / database / schemas
 
     @Test

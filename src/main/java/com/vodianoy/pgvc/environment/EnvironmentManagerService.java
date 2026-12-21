@@ -29,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -46,7 +47,11 @@ public class EnvironmentManagerService implements DisposableBean {
     static final int MIN_SERVER_VERSION = 110000;
 
     private static final Set<String> RESERVED_IDS = Set.of("active", "test");
+    private static final Set<String> RESERVED_WORKSPACE_IDS = Set.of("active");
     private static final Pattern COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
+
+    public static final String DEFAULT_WORKSPACE_ID = "default";
+    public static final String DEFAULT_WORKSPACE_NAME = "Default";
 
     /** Maintenance database used to list the databases of a server (falls back to template1). */
     static final String MAINTENANCE_DATABASE = "postgres";
@@ -102,6 +107,14 @@ public class EnvironmentManagerService implements DisposableBean {
         }
     }
 
+    /** Environments of the active workspace only: what the graph, pickers and modals must show. */
+    public List<Environment> listActiveWorkspaceEnvironments() {
+        synchronized (lock) {
+            return environmentsInWorkspace(state.getActiveWorkspaceId()).stream()
+                    .map(e -> e.toBuilder().build()).toList();
+        }
+    }
+
     public List<EnvironmentView> listViews() {
         synchronized (lock) {
             return state.getEnvironments().stream()
@@ -129,6 +142,95 @@ public class EnvironmentManagerService implements DisposableBean {
         }
     }
 
+    // ------------------------------------------------------------------ workspaces
+
+    public List<WorkspaceView> listWorkspaceViews() {
+        synchronized (lock) {
+            return state.getWorkspaces().stream()
+                    .map(w -> WorkspaceView.of(copyWorkspace(w), w.getId().equals(state.getActiveWorkspaceId()),
+                            environmentsInWorkspace(w.getId()).size()))
+                    .toList();
+        }
+    }
+
+    public WorkspaceView getWorkspaceView(String id) {
+        synchronized (lock) {
+            Workspace w = findWorkspace(id);
+            return WorkspaceView.of(copyWorkspace(w), w.getId().equals(state.getActiveWorkspaceId()),
+                    environmentsInWorkspace(id).size());
+        }
+    }
+
+    public Optional<Workspace> getActiveWorkspace() {
+        synchronized (lock) {
+            Workspace w = state.getWorkspaces().stream()
+                    .filter(candidate -> candidate.getId().equals(state.getActiveWorkspaceId()))
+                    .findFirst().orElse(null);
+            return w == null ? Optional.empty() : Optional.of(copyWorkspace(w));
+        }
+    }
+
+    /** Creates a workspace and opens its empty tab. The previous workspace remembers its active environment. */
+    public Workspace addWorkspace(String rawName) {
+        synchronized (lock) {
+            String name = requireWorkspaceName(rawName, null);
+            Workspace current = state.getWorkspaces().stream()
+                    .filter(w -> w.getId().equals(state.getActiveWorkspaceId())).findFirst().orElse(null);
+            if (current != null) {
+                current.setActiveEnvironmentId(state.getActiveEnvironmentId());
+            }
+            Workspace created = Workspace.builder().id(uniqueWorkspaceId(name)).name(name)
+                    .activeEnvironmentId(null).build();
+            state.getWorkspaces().add(created);
+            state.setActiveWorkspaceId(created.getId());
+            state.setActiveEnvironmentId(null);
+            persist();
+            log.info("Workspace added: {} ({})", created.getName(), created.getId());
+            return copyWorkspace(created);
+        }
+    }
+
+    public Workspace renameWorkspace(String id, String rawName) {
+        synchronized (lock) {
+            Workspace workspace = findWorkspace(id);
+            workspace.setName(requireWorkspaceName(rawName, id));
+            persist();
+            return copyWorkspace(workspace);
+        }
+    }
+
+    /** Deletes an empty workspace. The last workspace is never removed. */
+    public void deleteWorkspace(String id) {
+        synchronized (lock) {
+            Workspace workspace = findWorkspace(id);
+            if (state.getWorkspaces().size() <= 1) {
+                throw ApiException.conflict("workspace.last");
+            }
+            if (!environmentsInWorkspace(id).isEmpty()) {
+                throw ApiException.conflict("workspace.notEmpty");
+            }
+            state.getWorkspaces().remove(workspace);
+            if (id.equals(state.getActiveWorkspaceId())) {
+                Workspace next = state.getWorkspaces().get(0);
+                state.setActiveWorkspaceId(next.getId());
+                syncActiveEnvironment();
+            }
+            persist();
+        }
+    }
+
+    /** Switches the tab and restores the environment that was active in it before. */
+    public Workspace activateWorkspace(String id) {
+        synchronized (lock) {
+            Workspace target = findWorkspace(id);
+            syncWorkspaceActiveEnvironment(target);
+            state.setActiveWorkspaceId(id);
+            state.setActiveEnvironmentId(target.getActiveEnvironmentId());
+            persist();
+            return copyWorkspace(target);
+        }
+    }
+
     // ------------------------------------------------------------------ changes
 
     public Environment addEnvironment(Environment input) {
@@ -136,9 +238,11 @@ public class EnvironmentManagerService implements DisposableBean {
             Environment env = normalize(input, null);
             env.setId(uniqueId(env.getName()));
             state.getEnvironments().add(env);
-            if (state.getActiveEnvironmentId() == null) {
-                state.setActiveEnvironmentId(env.getId());
+            Workspace workspace = findWorkspace(env.getWorkspaceId());
+            if (workspace.getActiveEnvironmentId() == null) {
+                workspace.setActiveEnvironmentId(env.getId());
             }
+            syncActiveEnvironment();
             persist();
             log.info("Environment added: {} ({})", env.getName(), env.getId());
             return env.toBuilder().build();
@@ -149,9 +253,21 @@ public class EnvironmentManagerService implements DisposableBean {
     public Environment updateEnvironment(String id, Environment input) {
         synchronized (lock) {
             Environment existing = find(id);
+            String oldWorkspaceId = existing.getWorkspaceId();
             Environment env = normalize(input, existing);
             env.setId(id);
             state.getEnvironments().set(state.getEnvironments().indexOf(existing), env);
+            Workspace oldWorkspace = findWorkspace(oldWorkspaceId);
+            Workspace newWorkspace = findWorkspace(env.getWorkspaceId());
+            if (!oldWorkspaceId.equals(newWorkspace.getId())) {
+                if (id.equals(oldWorkspace.getActiveEnvironmentId())) {
+                    oldWorkspace.setActiveEnvironmentId(firstEnvironmentId(oldWorkspace.getId()));
+                }
+                if (newWorkspace.getActiveEnvironmentId() == null) {
+                    newWorkspace.setActiveEnvironmentId(id);
+                }
+            }
+            syncActiveEnvironment();
             persist();
             closeConnection(id);
             return env.toBuilder().build();
@@ -161,10 +277,12 @@ public class EnvironmentManagerService implements DisposableBean {
     public void deleteEnvironment(String id) {
         synchronized (lock) {
             Environment existing = find(id);
+            Workspace workspace = findWorkspace(existing.getWorkspaceId());
             state.getEnvironments().remove(existing);
-            if (id.equals(state.getActiveEnvironmentId())) {
-                state.setActiveEnvironmentId(state.getEnvironments().isEmpty() ? null : state.getEnvironments().get(0).getId());
+            if (id.equals(workspace.getActiveEnvironmentId())) {
+                workspace.setActiveEnvironmentId(firstEnvironmentId(workspace.getId()));
             }
+            syncActiveEnvironment();
             persist();
             closeConnection(id);
         }
@@ -173,6 +291,9 @@ public class EnvironmentManagerService implements DisposableBean {
     public Environment activateEnvironment(String id) {
         synchronized (lock) {
             Environment env = find(id);
+            Workspace workspace = findWorkspace(env.getWorkspaceId());
+            workspace.setActiveEnvironmentId(id);
+            state.setActiveWorkspaceId(workspace.getId());
             state.setActiveEnvironmentId(id);
             persist();
             return env.toBuilder().build();
@@ -490,8 +611,22 @@ public class EnvironmentManagerService implements DisposableBean {
         }
         List<String> tracked = input.getTrackedSchemas() == null && existing != null
                 ? existing.getTrackedSchemas() : input.getTrackedSchemas();
+        String workspaceId = trim(input.getWorkspaceId());
+        if ((workspaceId == null || workspaceId.isEmpty()) && existing != null) {
+            workspaceId = existing.getWorkspaceId();
+        }
+        if (workspaceId == null || workspaceId.isEmpty()) {
+            workspaceId = state.getActiveWorkspaceId();
+        }
+        String requestedWorkspaceId = workspaceId;
+        Workspace workspace = requestedWorkspaceId == null ? null : state.getWorkspaces().stream()
+                .filter(candidate -> candidate.getId().equals(requestedWorkspaceId)).findFirst().orElse(null);
+        if (workspace == null) {
+            throw ApiException.notFound("workspace.notFound", requestedWorkspaceId);
+        }
         Environment env = Environment.builder()
                 .name(name)
+                .workspaceId(workspace.getId())
                 .jdbcUrl(url)
                 .username(trim(input.getUsername()) == null ? "" : trim(input.getUsername()))
                 .password(password)
@@ -522,53 +657,184 @@ public class EnvironmentManagerService implements DisposableBean {
         return state.getEnvironments().stream().anyMatch(e -> e.getId().equals(id));
     }
 
+    private List<Environment> environmentsInWorkspace(String workspaceId) {
+        return state.getEnvironments().stream()
+                .filter(e -> Objects.equals(e.getWorkspaceId(), workspaceId)).toList();
+    }
+
+    private String firstEnvironmentId(String workspaceId) {
+        return environmentsInWorkspace(workspaceId).stream().map(Environment::getId).findFirst().orElse(null);
+    }
+
+    /** Keeps the top-level active environment equal to the active workspace's remembered environment. */
+    private void syncActiveEnvironment() {
+        Workspace active = findWorkspace(state.getActiveWorkspaceId());
+        syncWorkspaceActiveEnvironment(active);
+        state.setActiveEnvironmentId(active.getActiveEnvironmentId());
+    }
+
+    private void syncWorkspaceActiveEnvironment(Workspace workspace) {
+        String activeId = workspace.getActiveEnvironmentId();
+        boolean present = activeId != null && environmentsInWorkspace(workspace.getId()).stream()
+                .anyMatch(e -> e.getId().equals(activeId));
+        if (!present) {
+            workspace.setActiveEnvironmentId(firstEnvironmentId(workspace.getId()));
+        }
+    }
+
+    private Workspace findWorkspace(String id) {
+        return state.getWorkspaces().stream().filter(w -> w.getId().equals(id)).findFirst()
+                .orElseThrow(() -> ApiException.notFound("workspace.notFound", id));
+    }
+
+    private static Workspace copyWorkspace(Workspace workspace) {
+        return workspace.toBuilder().build();
+    }
+
+    private String requireWorkspaceName(String rawName, String exceptId) {
+        String name = trim(rawName);
+        if (name == null || name.isEmpty()) {
+            throw ApiException.badRequest("workspace.nameRequired");
+        }
+        boolean taken = state.getWorkspaces().stream()
+                .anyMatch(w -> !w.getId().equals(exceptId) && w.getName().equalsIgnoreCase(name));
+        if (taken) {
+            throw ApiException.conflict("workspace.nameExists", name);
+        }
+        return name;
+    }
+
+    private String uniqueWorkspaceId(String name) {
+        String base = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-+|-+$)", "");
+        if (base.isEmpty()) {
+            base = "workspace";
+        } else if (RESERVED_WORKSPACE_IDS.contains(base)) {
+            base = "workspace-" + base;
+        }
+        String id = base;
+        for (int n = 2; workspaceIdTaken(id); n++) {
+            id = base + "-" + n;
+        }
+        return id;
+    }
+
+    private boolean workspaceIdTaken(String id) {
+        return state.getWorkspaces().stream().anyMatch(w -> w.getId().equals(id));
+    }
+
     private static String trim(String s) {
         return s == null ? null : s.trim();
     }
 
     private EnvironmentsFile load() {
         if (!Files.exists(file)) {
-            return new EnvironmentsFile();
+            return normalizeLoaded(new EnvironmentsFile());
         }
         try {
             String json = Files.readString(file);
             if (json.isBlank()) {
-                return new EnvironmentsFile();
+                return normalizeLoaded(new EnvironmentsFile());
             }
             JsonNode root = objectMapper.readTree(json);
             EnvironmentsFile loaded;
             if (root.isArray()) {
                 // plain list of environments (hand-written file)
-                loaded = new EnvironmentsFile(null, new ArrayList<>(List.of(objectMapper.treeToValue(root, Environment[].class))));
+                loaded = new EnvironmentsFile();
+                loaded.setEnvironments(new ArrayList<>(List.of(objectMapper.treeToValue(root, Environment[].class))));
             } else {
                 loaded = objectMapper.treeToValue(root, EnvironmentsFile.class);
             }
-            if (loaded.getEnvironments() == null) {
-                loaded.setEnvironments(new ArrayList<>());
-            }
-            for (Environment e : loaded.getEnvironments()) {
-                if (e.getSchemaName() == null || e.getSchemaName().isBlank()) {
-                    e.setSchemaName(Environment.DEFAULT_SCHEMA);
-                }
-                if (e.getId() == null || e.getId().isBlank()) {
-                    throw new IllegalStateException("Every environment in " + file + " needs an \"id\"");
-                }
-                if ((e.getJdbcUrl() == null || e.getJdbcUrl().isBlank()) && e.getHost() != null && !e.getHost().isBlank()
-                        && e.getDatabaseName() != null) {
-                    // hand-written file with host / port / database only
-                    e.setJdbcUrl(JdbcUrls.build(e.getHost(), e.getPort(), e.getDatabaseName(), null));
-                }
-                fillConnectionParts(e);
-                e.setTrackedSchemas(normalizeSchemas(e.getTrackedSchemas()));
-            }
-            String active = loaded.getActiveEnvironmentId();
-            if (active == null || loaded.getEnvironments().stream().noneMatch(e -> e.getId().equals(active))) {
-                loaded.setActiveEnvironmentId(loaded.getEnvironments().isEmpty() ? null : loaded.getEnvironments().get(0).getId());
-            }
-            return loaded;
+            return normalizeLoaded(loaded);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read " + file + ": " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Validates the loaded file and migrates files of versions before workspaces: every environment without a known
+     * workspace goes to the default workspace, the old active environment becomes the active one of that workspace.
+     */
+    private EnvironmentsFile normalizeLoaded(EnvironmentsFile loaded) {
+        if (loaded.getEnvironments() == null) {
+            loaded.setEnvironments(new ArrayList<>());
+        }
+        if (loaded.getWorkspaces() == null) {
+            loaded.setWorkspaces(new ArrayList<>());
+        }
+        for (Environment e : loaded.getEnvironments()) {
+            if (e.getSchemaName() == null || e.getSchemaName().isBlank()) {
+                e.setSchemaName(Environment.DEFAULT_SCHEMA);
+            }
+            if (e.getId() == null || e.getId().isBlank()) {
+                throw new IllegalStateException("Every environment in " + file + " needs an \"id\"");
+            }
+            if ((e.getJdbcUrl() == null || e.getJdbcUrl().isBlank()) && e.getHost() != null && !e.getHost().isBlank()
+                    && e.getDatabaseName() != null) {
+                // hand-written file with host / port / database only
+                e.setJdbcUrl(JdbcUrls.build(e.getHost(), e.getPort(), e.getDatabaseName(), null));
+            }
+            fillConnectionParts(e);
+            e.setTrackedSchemas(normalizeSchemas(e.getTrackedSchemas()));
+        }
+
+        List<Workspace> workspaces = new ArrayList<>();
+        Set<String> workspaceIds = new LinkedHashSet<>();
+        for (Workspace w : loaded.getWorkspaces()) {
+            if (w == null || w.getId() == null || w.getId().isBlank()) {
+                continue;
+            }
+            String id = w.getId().trim();
+            if (!workspaceIds.add(id)) {
+                continue;
+            }
+            String name = trim(w.getName());
+            workspaces.add(Workspace.builder().id(id).name(name == null || name.isEmpty() ? id : name)
+                    .activeEnvironmentId(w.getActiveEnvironmentId()).build());
+        }
+        loaded.setWorkspaces(workspaces);
+        if (loaded.getWorkspaces().isEmpty()) {
+            loaded.getWorkspaces().add(Workspace.builder().id(DEFAULT_WORKSPACE_ID).name(DEFAULT_WORKSPACE_NAME).build());
+        }
+
+        Workspace fallback = loaded.getWorkspaces().stream()
+                .filter(w -> w.getId().equals(DEFAULT_WORKSPACE_ID)).findFirst().orElse(loaded.getWorkspaces().get(0));
+        for (Environment e : loaded.getEnvironments()) {
+            String workspaceId = trim(e.getWorkspaceId());
+            boolean known = workspaceId != null
+                    && loaded.getWorkspaces().stream().anyMatch(w -> w.getId().equals(workspaceId));
+            e.setWorkspaceId(known ? workspaceId : fallback.getId());
+        }
+
+        String legacyActive = trim(loaded.getActiveEnvironmentId());
+        Workspace active = loaded.getWorkspaces().stream()
+                .filter(w -> w.getId().equals(loaded.getActiveWorkspaceId())).findFirst().orElse(null);
+        if (active == null) {
+            String legacyWorkspaceId = loaded.getEnvironments().stream()
+                    .filter(e -> e.getId().equals(legacyActive)).map(Environment::getWorkspaceId).findFirst().orElse(null);
+            active = loaded.getWorkspaces().stream().filter(w -> w.getId().equals(legacyWorkspaceId)).findFirst()
+                    .orElse(loaded.getWorkspaces().get(0));
+            loaded.setActiveWorkspaceId(active.getId());
+        }
+        final Workspace activeWorkspace = active;
+        if (activeWorkspace.getActiveEnvironmentId() == null || activeWorkspace.getActiveEnvironmentId().isBlank()) {
+            boolean legacyInActive = loaded.getEnvironments().stream()
+                    .anyMatch(e -> e.getId().equals(legacyActive) && activeWorkspace.getId().equals(e.getWorkspaceId()));
+            if (legacyInActive) {
+                activeWorkspace.setActiveEnvironmentId(legacyActive);
+            }
+        }
+        for (Workspace w : loaded.getWorkspaces()) {
+            String activeId = w.getActiveEnvironmentId();
+            boolean present = activeId != null && loaded.getEnvironments().stream()
+                    .anyMatch(e -> e.getId().equals(activeId) && w.getId().equals(e.getWorkspaceId()));
+            if (!present) {
+                w.setActiveEnvironmentId(loaded.getEnvironments().stream()
+                        .filter(e -> w.getId().equals(e.getWorkspaceId())).map(Environment::getId)
+                        .findFirst().orElse(null));
+            }
+        }
+        loaded.setActiveEnvironmentId(active.getActiveEnvironmentId());
+        return loaded;
     }
 
     private void persist() {
