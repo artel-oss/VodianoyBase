@@ -1,6 +1,6 @@
 # VodianoyBase — User and Architecture Manual
 
-Version 1.10.0. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
+Version 1.10.1. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
 Russian): [TECHNICAL.ru.md](TECHNICAL.ru.md).
 
 The same manual is built into the UI: the **📖 Docs** button in the top bar (works offline — on an isolated site the
@@ -11,7 +11,7 @@ single `.jar` is enough).
 1. [Architecture](#1-architecture)
    1.1. [Components](#11-components) · 1.2. [The `_pgvc` schema](#12-the-_pgvc-schema) ·
    1.3. [Event triggers](#13-event-triggers-capturing-ddl) · 1.4. [Why `pg_catalog`](#14-why-the-introspector-reads-pg_catalog-and-not-information_schema) ·
-   1.5. [Commit, snapshot and hash](#15-commit-snapshot-and-hash)
+   1.5. [Commit, snapshot and hash](#15-commit-snapshot-and-hash) · 1.6. [Workspace: tabs for independent databases](#16-workspace-tabs-for-independent-databases)
 2. [Everyday developer work](#2-everyday-developer-work-workflow-a-and-b)
    2.1. [First start](#21-first-start) · 2.2. [Workflow A: external IDE + Working Tree](#22-workflow-a-changes-in-an-external-ide-committed-through-the-working-tree) ·
    2.3. [Workflow B: New SQL Migration](#23-workflow-b-a-migration-through-new-sql-migration) ·
@@ -171,13 +171,31 @@ commit pushed to Stage and Prod has **the same hash** in every database — that
 environment is. Renaming changes the message and description but keeps the hash: it is the stable identity for parent
 links, `HEAD` and offline bundles.
 
+### 1.6. Workspace: tabs for independent databases
+
+**Workspace** — a tab above the working area that groups environments of one database or project. The tab row shows
+all workspaces and how many environments each has; the active tab is highlighted. The commit graph, branches,
+environments, working tree, sync, matrix and all pickers show **only environments of the active workspace**, so
+commits of another project never appear in the graph and are not required for operations of this workspace.
+
+- **＋** creates a workspace and opens its empty tab; the pencil renames the active workspace; the bin deletes an empty
+  workspace (a workspace with environments cannot be deleted, nor can the last one).
+- Switching tabs restores the environment that was active in that workspace last time.
+- An environment can be created in the desired workspace or moved to another through the **Workspace** field of the
+  environment editor (**Environments → …**). After a move it disappears from the old tab and appears in the new one;
+  its database history stays unchanged.
+- Compare, push, link and Sync require both environments to belong to the same workspace.
+- The setting lives in `pgvc-environments.json`: environments have a `workspaceId`, workspaces have their name and
+  remembered active environment. Files of older versions without workspaces are read as one workspace **Default**;
+  history and data stay unchanged.
+
 ---
 
 ## 2. Everyday developer work (Workflow A and B)
 
 ### 2.1. First start
 
-1. **Start the application:** `java -jar VodianoyBase-1.10.0.jar` and open http://localhost:8765.
+1. **Start the application:** `java -jar VodianoyBase-1.10.1.jar` and open http://localhost:8765.
 2. **Add an environment:** **Environments → Add environment**: name, badge color, **Host**, **Port**, user, password
    → **Load databases**. The databases of the server (with comments) appear on the left, the schemas of the
    picked database on the right: tick the ones to track or keep **All schemas** (schemas created later are tracked
@@ -665,7 +683,7 @@ applied.
 | Initialize: "needs a SUPERUSER" | a superuser initializes once; afterwards an ordinary role is enough |
 | DDL does not appear in the log | check the triggers: `SELECT evtname, evtenabled FROM pg_event_trigger WHERE evtname LIKE 'pgvc%';` (`D` = disabled: `ALTER EVENT TRIGGER pgvc_ddl_trigger ENABLE;`) |
 | "Cannot connect" | JDBC URL, network, `pg_hba.conf`; **Test connection** shows the driver error |
-| Port 8765 is busy | `java -jar VodianoyBase-1.10.0.jar --server.port=9000` |
+| Port 8765 is busy | `java -jar VodianoyBase-1.10.1.jar --server.port=9000` |
 | The UI must be opened from another machine | `--server.address=0.0.0.0` (the UI has no authentication — internal networks only) |
 
 ### 5.4. Manual changes to the `_pgvc` schema

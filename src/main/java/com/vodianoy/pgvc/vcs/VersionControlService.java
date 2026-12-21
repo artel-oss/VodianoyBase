@@ -1185,9 +1185,9 @@ public class VersionControlService {
         }
     }
 
-    /** Commits of all environments merged into one graph, with the HEAD of every environment. */
+    /** Commits of the active workspace's environments merged into one graph, with the HEAD of every such environment. */
     public GlobalGraph getGlobalGraph() {
-        List<Environment> envs = environments.listEnvironments();
+        List<Environment> envs = environments.listActiveWorkspaceEnvironments();
         String activeId = environments.getActiveEnvironment().map(Environment::getId).orElse(null);
         record EnvState(GlobalGraph.EnvironmentHead head, List<CommitNode> commits) {
         }
@@ -1237,12 +1237,16 @@ public class VersionControlService {
         return status;
     }
 
-    private static void requireDifferent(String sourceEnvId, String targetEnvId) {
+    private void requireDifferent(String sourceEnvId, String targetEnvId) {
         if (sourceEnvId == null || targetEnvId == null) {
             throw ApiException.badRequest("sync.envsRequired");
         }
         if (sourceEnvId.equals(targetEnvId)) {
             throw ApiException.badRequest("sync.envsSame");
+        }
+        if (!Objects.equals(environments.getEnvironment(sourceEnvId).getWorkspaceId(),
+                environments.getEnvironment(targetEnvId).getWorkspaceId())) {
+            throw ApiException.badRequest("sync.envsDifferentWorkspaces");
         }
     }
 

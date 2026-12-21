@@ -41,6 +41,7 @@ import type {
   SoftResetResult,
   SnapshotComparison,
   SqlSafetyReport,
+  WorkspaceView,
   WorkingTreeStatus,
 } from './types';
 
@@ -122,6 +123,15 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
+  // workspace tabs
+  workspaces: () => get<WorkspaceView[]>('/workspaces'),
+  addWorkspace: (name: string) => post<WorkspaceView>('/workspaces', { name }),
+  renameWorkspace: (id: string, name: string) =>
+    http.put<WorkspaceView>(`/workspaces/${e(id)}`, { name }).then((r) => r.data),
+  deleteWorkspace: (id: string) => http.delete(`/workspaces/${e(id)}`).then(() => undefined),
+  activateWorkspace: (id: string) =>
+    http.put<WorkspaceView>('/workspaces/active', { workspaceId: id }).then((r) => r.data),
+
   // environments
   environments: () => get<EnvironmentView[]>('/environments'),
   addEnvironment: (env: EnvironmentInput) => post<EnvironmentView>('/environments', env),

@@ -31,6 +31,7 @@ import { SoftResetModal } from './components/SoftResetModal';
 import { SyncModal } from './components/SyncModal';
 import { ToastProvider, useToast } from './components/Toasts';
 import { TopBar } from './components/TopBar';
+import { WorkspaceTabs } from './components/WorkspaceTabs';
 import { WorkingTreeInspector } from './components/WorkingTreeInspector';
 
 type ModalState =
@@ -210,6 +211,15 @@ function Workspace() {
         timing={data.timing}
         onSchemasChanged={() => void data.refresh()}
       />
+      <WorkspaceTabs
+        workspaces={data.workspaces}
+        onChanged={() => data.refresh()}
+        onSwitched={() => {
+          setSelected(null);
+          setMenu(null);
+          setModal({ kind: 'none' });
+        }}
+      />
 
       {activeEnv && status && !status.reachable && (
         <div className="flex items-center gap-3 border-b border-red-900 bg-red-950/40 px-4 py-2 text-[12.5px] text-red-200">
@@ -340,7 +350,12 @@ function Workspace() {
       </main>
 
       {modal.kind === 'environments' && (
-        <EnvironmentsModal environments={environments} onChanged={() => void data.refresh()} onClose={closeModal} />
+        <EnvironmentsModal
+          environments={environments}
+          workspaces={data.workspaces}
+          onChanged={() => void data.refresh()}
+          onClose={closeModal}
+        />
       )}
       {modal.kind === 'new-migration' && activeEnv && (
         <NewMigrationModal

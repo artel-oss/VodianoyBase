@@ -16,12 +16,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Edits the message and description of a commit in every environment that has it.
+ * Edits the message and description of a commit in every environment of the active workspace that has it.
  *
  * <p>The commit hash is its stable identity: parent links, refs, offline bundles and exports refer to it, so renaming
  * keeps the hash unchanged and does not rewrite descendants. To avoid two different messages for the same hash, all
- * configured environments must be reachable and every copy of the commit is updated. An unreachable environment makes
- * the rename unavailable, just like deleting commits.
+ * environments of the active workspace must be reachable and every copy of the commit there is updated. An unreachable
+ * environment makes the rename unavailable, just like deleting commits. Other workspaces are independent and do not
+ * block the rename.
  */
 @Slf4j
 @Service
@@ -42,7 +43,7 @@ public class CommitRenameService {
         List<String> unreachable = new ArrayList<>();
         List<String> targets = new ArrayList<>();
         CommitRecord first = null;
-        for (Environment environment : environments.listEnvironments()) {
+        for (Environment environment : environments.listActiveWorkspaceEnvironments()) {
             String envId = environment.getId();
             PgVcStatus status;
             try {

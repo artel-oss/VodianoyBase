@@ -3,8 +3,19 @@
 /** trackedSchemas value meaning "every user schema of the database" */
 export const ALL_USER_SCHEMAS = 'ALL_USER_SCHEMAS';
 
+/** A workspace tab grouping environments of one database / project. */
+export interface WorkspaceView {
+  id: string;
+  name: string;
+  active: boolean;
+  environmentCount: number;
+  activeEnvironmentId: string | null;
+}
+
 export interface EnvironmentView {
   id: string;
+  /** workspace tab this environment belongs to */
+  workspaceId: string;
   name: string;
   /** server host, port and database (parsed from the JDBC URL for environments of older versions) */
   host?: string | null;
@@ -22,6 +33,8 @@ export interface EnvironmentView {
 
 export interface EnvironmentInput {
   id?: string;
+  /** workspace tab; omitted = the active workspace of the environment editor */
+  workspaceId?: string;
   name: string;
   /** server connection; when host is empty the JDBC URL is used */
   host?: string;

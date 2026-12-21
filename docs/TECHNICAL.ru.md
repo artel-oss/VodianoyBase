@@ -29,14 +29,27 @@
 
 ```json
 {
+  "activeWorkspaceId": "scada",
+  "workspaces": [
+    { "id": "scada", "name": "SCADA", "activeEnvironmentId": "dev" },
+    { "id": "billing", "name": "Billing", "activeEnvironmentId": "prod" }
+  ],
   "activeEnvironmentId": "dev",
   "environments": [
-    { "id": "dev", "name": "Dev", "jdbcUrl": "jdbc:postgresql://localhost:5432/app",
-      "username": "postgres", "password": "...", "schemaName": "public", "colorBadge": "#22c55e" }
+    { "id": "dev", "workspaceId": "scada", "name": "Dev", "jdbcUrl": "jdbc:postgresql://localhost:5432/app",
+      "username": "postgres", "password": "...", "schemaName": "public", "colorBadge": "#22c55e" },
+    { "id": "prod", "workspaceId": "billing", "name": "Prod", "jdbcUrl": "jdbc:postgresql://localhost:5432/app",
+      "username": "postgres", "password": "...", "schemaName": "public", "colorBadge": "#3b82f6" }
   ]
 }
 ```
 
+- `workspaces` — вкладки независимых проектов. У каждой есть `id`, `name` и запомненный `activeEnvironmentId`;
+  `activeWorkspaceId` — открытая вкладка, `activeEnvironmentId` верхнего уровня дублирует её активное окружение.
+  У окружения есть `workspaceId`; `listActiveWorkspaceEnvironments()` возвращает окружения только активного workspace.
+- Файлы старых версий без `workspaceId`/`workspaces` читаются как один workspace `default` с именем `Default`;
+  активное окружение и история сохраняются. Окружение с отсутствующим или неизвестным `workspaceId` попадает в
+  `default`.
 - `schemaName` — схема по умолчанию для подключения (`search_path`). Контроль версий отслеживает **все**
   пользовательские схемы базы.
 - `colorBadge` — цвет бейджа окружения на графе.
@@ -47,7 +60,13 @@
 
 | Метод | Путь | Что делает |
 |---|---|---|
-| GET | `/api/environments` | список окружений (без паролей) |
+| GET | `/api/workspaces` | список workspace-вкладок: `id`, `name`, `active`, `environmentCount`, `activeEnvironmentId` |
+| POST | `/api/workspaces` | создать workspace (`{"name":"SCADA"}`) и открыть его пустую вкладку |
+| PUT | `/api/workspaces/{id}` | переименовать workspace (`{"name":"..."}`); история и окружения не меняются |
+| DELETE | `/api/workspaces/{id}` | удалить пустой workspace; последний или непустой — 409 |
+| GET | `/api/workspaces/active` | активный workspace (204, если его нет) |
+| PUT | `/api/workspaces/active` | переключить вкладку: `{"workspaceId":"scada"}`; вернёт запомненное активное окружение |
+| GET | `/api/environments` | список окружений всех workspace (без паролей, с `workspaceId`) |
 | GET | `/api/environments/{id}` | одно окружение |
 | POST | `/api/environments` | добавить |
 | PUT | `/api/environments/{id}` | изменить (без `password` — пароль сохраняется) |
@@ -74,8 +93,8 @@
 | POST | `/api/environments/{id}/vc/rollback` | жёсткий сброс БД и HEAD к коммиту (`targetHash`, `customRollbackSql`, `allowDirty`, `skipVerification`) |
 | GET | `/api/environments/{id}/vc/soft-reset-plan?target={hash}` | план переноса HEAD без изменения БД: уходящие/приходящие коммиты |
 | POST | `/api/environments/{id}/vc/soft-reset` | перенести HEAD на коммит без SQL (`targetHash`, `expectedHead`) |
-| GET | `/api/vc/graph` | общий граф коммитов всех окружений и `HEAD` каждого (бейджи) |
-| GET | `/api/vc/compare?source=dev&target=prod` | сравнение историй и схем двух окружений |
+| GET | `/api/vc/graph` | граф коммитов окружений **активного workspace** и `HEAD` каждого (бейджи) |
+| GET | `/api/vc/compare?source=dev&target=prod` | сравнение историй и схем двух окружений одного workspace |
 | POST | `/api/vc/link` | привязка (baseline): `sourceEnvironmentId`, `targetEnvironmentId`, `commitHash`, `allowSchemaDifferences`, `keepTargetCommits` |
 | POST | `/api/vc/push` | онлайн-накат: `sourceEnvironmentId`, `targetEnvironmentId`, `targetCommitHash`, `allowDirty`, `skipVerification` |
 | GET | `/api/migrations/export?source=dev[&from=..][&to=..]` | скачать офлайн `.sql`-бандл (`Content-Disposition: attachment`) |
@@ -243,7 +262,9 @@ tablespace базы по умолчанию) читаются теми же за
   записывает коммиты с теми же хешами, сдвигает `HEAD` и проверяет, что схема цели совпала со снимком последнего
   коммита. При необходимости сначала устанавливает `_pgvc`. Откажет, если цель впереди или истории разошлись, или если
   на цели есть незакоммиченные изменения (можно разрешить).
-- `getGlobalGraph()` — коммиты всех окружений в одном графе с `HEAD` каждого окружения.
+- `getGlobalGraph()` — коммиты всех окружений активного workspace в одном графе с `HEAD` каждого окружения.
+  Сравнение, push, link и `requireDifferent()` запрещают операции между окружениями разных workspace
+  (`sync.envsDifferentWorkspaces`), поэтому графы проектов не пересекаются.
 
 ## Привязка существующего окружения (Шаг 6)
 
@@ -332,6 +353,32 @@ view, последовательности (и последовательнос�
 `upSql` ячейки приводит объект в этой базе к состоянию эталона. Окно «🌐 Матрица N баз»: выбор окружений,
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
+
+## Изменения v1.10.1
+
+**Workspace-вкладки: изоляция независимых баз.** В `pgvc-environments.json` появились `workspaces` и
+`activeWorkspaceId`; у `Environment` — `workspaceId`, у `Workspace` — `id`, `name`, `activeEnvironmentId`.
+`EnvironmentManagerService` нормализует старые файлы в workspace `default` с именем `Default`, сохраняя активное
+окружение; переключение workspace хранит/восстанавливает активное окружение каждой вкладки, перенос окружения
+обновляет активные окружения старого и нового workspace, пустой workspace можно удалить (последний — нельзя).
+
+- `GET /api/environments` по-прежнему возвращает все окружения, добавляя `workspaceId`; фронтенд фильтрует их по
+  активному workspace. `GET /api/workspaces` отдаёт вкладки с количеством окружений. Добавлены `POST
+  /api/workspaces`, `PUT /api/workspaces/{id}`, `DELETE /api/workspaces/{id}`, `GET/PUT /api/workspaces/active`.
+  `PUT /api/environments/active` теперь также активирует workspace окружения.
+- `getGlobalGraph()` строит граф только из `listActiveWorkspaceEnvironments()`, поэтому `CommitDeletionService` и
+  `CommitRenameService` работают в пределах активного workspace. `requireDifferent()` дополнительно отклоняет
+  compare/push/link между workspace (`sync.envsDifferentWorkspaces`).
+- UI: панель `WorkspaceTabs` под TopBar (вкладка с количеством окружений, `+` создать, карандаш переименовать,
+  корзина удалить пустой); переключение сбрасывает выбранный коммит/модалки и перечитывает workspace, env, graph.
+  В редакторе окружения добавлено поле **Workspace**, позволяющее перенести env в другую вкладку. `useAppData`
+  загружает `workspaces`, фильтрует по ним `environments` и граф; `activeEnv` берётся только из активного workspace.
+- i18n-ключи: `workspaces.*` и `environments.workspace*` (ru/en); серверные ошибки: `workspace.*` и
+  `sync.envsDifferentWorkspaces`. Миграция хранённых данных не нужна.
+
+Проверено unit-тестами `EnvironmentManagerServiceTest` (18), полным набором backend-тестов, `tsc --noEmit` и
+Edge-сценарием: создание/переименование/удаление вкладки, перенос env, изоляция графа и списка окружений,
+восстановление активного окружения после переключения, отсутствие console errors.
 
 ## Изменения v1.10.0
 
