@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import java.awt.Desktop;
 import java.awt.GraphicsEnvironment;
 import java.net.URI;
+import java.util.Locale;
 
 /**
  * Opens the UI in the default browser when the embedded server is ready. The URL uses the real port of the web server,
@@ -42,25 +43,48 @@ public class BrowserLauncher {
         if (!properties.isOpenBrowser()) {
             return;
         }
-        if (GraphicsEnvironment.isHeadless()) {
-            log.info("Headless environment: open {} in a browser manually", url);
-            return;
-        }
         try {
-            if (!Desktop.isDesktopSupported()) {
-                log.info("Desktop browser is not supported: open {} manually", url);
+            if (GraphicsEnvironment.isHeadless()) {
+                log.info("Headless environment: open {} in a browser manually", url);
                 return;
             }
-            Desktop desktop = Desktop.getDesktop();
-            if (!desktop.isSupported(Desktop.Action.BROWSE)) {
-                log.info("Browsing from the desktop is not supported: open {} manually", url);
-                return;
+            if (Desktop.isDesktopSupported()) {
+                Desktop desktop = Desktop.getDesktop();
+                if (desktop.isSupported(Desktop.Action.BROWSE)) {
+                    desktop.browse(URI.create(url));
+                    log.info("Opened {} in the default browser", url);
+                    return;
+                }
             }
-            desktop.browse(URI.create(url));
-            log.info("Opened {} in the default browser", url);
+        } catch (Throwable e) {
+            // A missing desktop session or AWT problems must never stop the server; try the OS opener below.
+            log.debug("Desktop.browse failed for {}: {}", url, e.toString());
+        }
+        if (openWithOsCommand(url)) {
+            log.info("Opened {} with the OS default browser", url);
+        } else {
+            log.info("Could not open {} automatically: open it in a browser manually", url);
+        }
+    }
+
+    /** Fallback for runtimes without Desktop/AWT support: hand the URL to the OS default opener. */
+    private boolean openWithOsCommand(String url) {
+        try {
+            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+            ProcessBuilder builder;
+            if (os.contains("win")) {
+                builder = new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url);
+            } else if (os.contains("mac")) {
+                builder = new ProcessBuilder("open", url);
+            } else {
+                builder = new ProcessBuilder("xdg-open", url);
+            }
+            builder.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            builder.start();
+            return true;
         } catch (Exception e) {
-            // A missing desktop session must never stop the server.
-            log.warn("Could not open {} in the default browser ({}): open it manually", url, e.toString());
+            log.debug("OS browser opener failed for {}: {}", url, e.toString());
+            return false;
         }
     }
 
