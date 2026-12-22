@@ -79,7 +79,7 @@ export interface DiscoveredSchema {
 /** A ready-made fix of a problem found in the live schema. */
 export interface QuickFix {
   kind: string;
-  /** e.g. mdc.mnemo_schemes.id */
+  /** e.g. test.items.id */
   objectName: string;
   message: string;
   sql: string;
@@ -208,6 +208,8 @@ export interface WorkingTreeStatus {
 export interface CommitNode {
   hash: string;
   parentHash: string | null;
+  /** second parent of a merge commit */
+  secondParentHash?: string | null;
   author: string;
   /** one-line summary shown in the graph */
   message: string;
@@ -236,6 +238,7 @@ export interface RenameCommitResult {
 export interface CommitDetails {
   hash: string;
   parentHash: string | null;
+  secondParentHash?: string | null;
   author: string;
   message: string;
   description?: string | null;
@@ -310,6 +313,8 @@ export interface SoftResetResult {
 export interface GraphCommit {
   hash: string;
   parentHash: string | null;
+  /** second parent of a merge commit */
+  secondParentHash?: string | null;
   author: string;
   message: string;
   description?: string | null;
@@ -363,6 +368,8 @@ export interface LinkResult {
   linkedCommits: CommitNode[];
   discardedCommits: number;
   acceptedDifferences: ChangeItem[];
+  /** the created merge commit when the target line had diverged, otherwise null */
+  mergeCommit?: CommitNode | null;
 }
 
 /**

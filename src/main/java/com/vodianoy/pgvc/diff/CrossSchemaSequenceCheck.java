@@ -20,9 +20,9 @@ import static com.vodianoy.pgvc.util.SqlIdentifiers.qualified;
 /**
  * v1.9.1: finds column defaults that take numbers from a sequence of another schema.
  *
- * <p>{@code CREATE TABLE mdc.mnemo_schemes (LIKE scada.mnemo_schemes INCLUDING ALL)} copies the default
- * {@code nextval('scada.mnemo_schemes_id_seq'::regclass)} as it is: the copy in {@code mdc} keeps using the sequence of
- * {@code scada}. Both tables then share one counter, and dropping {@code scada} (or its sequence) breaks every INSERT
+ * <p>{@code CREATE TABLE test.items (LIKE main.items INCLUDING ALL)} copies the default
+ * {@code nextval('main.items_id_seq'::regclass)} as it is: the copy in {@code test} keeps using the sequence of
+ * {@code main}. Both tables then share one counter, and dropping {@code main} (or its sequence) breaks every INSERT
  * into the copy. A default is reported when it points to a sequence of another schema and
  * <ul>
  *   <li>that sequence no longer exists, or</li>

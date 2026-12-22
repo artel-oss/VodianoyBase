@@ -7,6 +7,7 @@ CREATE SCHEMA IF NOT EXISTS _pgvc;
 CREATE TABLE IF NOT EXISTS _pgvc.commits (
     hash            VARCHAR(64)  PRIMARY KEY,
     parent_hash     VARCHAR(64)  NULL REFERENCES _pgvc.commits (hash),
+    second_parent_hash VARCHAR(64) NULL REFERENCES _pgvc.commits (hash),
     author          VARCHAR(100) NOT NULL,
     message         TEXT         NOT NULL,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT now(),
@@ -27,6 +28,16 @@ EXCEPTION WHEN insufficient_privilege THEN
     RAISE NOTICE 'pgvc: column _pgvc.commits.description not added: %', SQLERRM;
 END
 $pgvc_upgrade$;
+
+-- v1.10.5: second parent of a merge commit created when histories are linked. Null for ordinary commits.
+DO $pgvc_upgrade_merge$
+BEGIN
+    ALTER TABLE _pgvc.commits ADD COLUMN IF NOT EXISTS second_parent_hash VARCHAR(64) NULL
+        REFERENCES _pgvc.commits (hash);
+EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'pgvc: column _pgvc.commits.second_parent_hash not added: %', SQLERRM;
+END
+$pgvc_upgrade_merge$;
 
 -- Named pointers into the graph; 'HEAD' is the commit the database schema is at.
 CREATE TABLE IF NOT EXISTS _pgvc.refs (

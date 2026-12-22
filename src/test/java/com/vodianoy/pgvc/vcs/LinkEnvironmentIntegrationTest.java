@@ -61,7 +61,7 @@ class LinkEnvironmentIntegrationTest {
 
     /** The reported scenario: both environments initialized and committed separately, then one changes. */
     @Test
-    void separatelyCommittedEnvironmentsAreLinkedAndThenPushed() throws Exception {
+    void separatelyCommittedEnvironmentsAreLinkedWithMergeCommit() throws Exception {
         CommitNode devBase = baseline(dev);
         s.storage.initializeEnvironment(prod);
         CommitNode prodBase = baseline(prod);
@@ -76,25 +76,29 @@ class LinkEnvironmentIntegrationTest {
 
         LinkResult link = s.vc.linkEnvironmentToHistory(new LinkRequest(dev, prod, null, false, false));
         assertThat(link.previousHead()).isEqualTo(prodBase.hash());
-        assertThat(link.newHead()).isEqualTo(devBase.hash());
+        assertThat(link.mergeCommit()).isNotNull();
+        CommitNode merge = link.mergeCommit();
+        assertThat(link.newHead()).isEqualTo(merge.hash());
+        assertThat(merge.parentHash()).isEqualTo(prodBase.hash());
+        assertThat(merge.secondParentHash()).isEqualTo(devBase.hash());
+        assertThat(merge.message()).startsWith("Merge ");
         assertThat(link.linkedCommits()).extracting(CommitNode::hash).containsExactly(devBase.hash());
-        assertThat(link.discardedCommits()).isEqualTo(1);
+        assertThat(link.discardedCommits()).isZero();
         assertThat(link.acceptedDifferences()).isEmpty();
-        assertThat(s.storage.getCommitGraph(prod).commits()).extracting(CommitNode::hash).containsExactly(devBase.hash());
+        assertThat(s.storage.getHead(prod)).contains(merge.hash());
+        assertThat(s.storage.getCommitGraph(prod).commits()).extracting(CommitNode::hash)
+                .containsExactlyInAnyOrder(prodBase.hash(), devBase.hash(), merge.hash());
+        assertThat(s.storage.requireCommit(prod, merge.hash()).getSecondParentHash()).isEqualTo(devBase.hash());
+        assertThat(s.vc.getCommit(prod, merge.hash()).secondParentHash()).isEqualTo(devBase.hash());
         assertThat(s.vc.getWorkingTreeStatus(prod).diff().isHasChanges()).isFalse();
 
-        // now prod is simply behind and the change is pushed the normal way
-        EnvironmentComparison behind = s.vc.compareEnvironments(dev, prod);
-        assertThat(behind.relation()).isEqualTo(HistoryRelation.TARGET_BEHIND);
-        assertThat(behind.matchingCommit()).isNull();
-        assertThat(behind.commitsToPush()).extracting(CommitNode::hash).containsExactly(change.hash());
-        PushResult push = s.vc.pushCommitsToEnvironment(dev, prod, null);
-        assertThat(push.newHead()).isEqualTo(change.hash());
-        assertThat(s.vc.compareEnvironments(dev, prod).relation()).isEqualTo(HistoryRelation.SAME);
-
-        // the merged graph no longer shows prod's own baseline
+        // the merge node has both parents in the graph: prod's own line (first parent) and dev's line (second)
+        GlobalGraph.Commit graphMerge = s.vc.getGlobalGraph().commits().stream()
+                .filter(c -> c.hash().equals(merge.hash())).findFirst().orElseThrow();
+        assertThat(graphMerge.parentHash()).isEqualTo(prodBase.hash());
+        assertThat(graphMerge.secondParentHash()).isEqualTo(devBase.hash());
         assertThat(s.vc.getGlobalGraph().commits()).extracting(GlobalGraph.Commit::hash)
-                .containsExactlyInAnyOrder(devBase.hash(), change.hash());
+                .contains(devBase.hash(), prodBase.hash(), change.hash(), merge.hash());
     }
 
     @Test
@@ -138,12 +142,15 @@ class LinkEnvironmentIntegrationTest {
         assertThat(s.storage.getCommitGraph(prod).commits()).hasSize(1);
 
         // accepted on purpose, prod's own commits kept
-        LinkResult link = s.vc.linkEnvironmentToHistory(new LinkRequest(dev, prod, devBase.hash(), true, true));
-        assertThat(link.newHead()).isEqualTo(devBase.hash());
+        LinkResult link = s.vc.linkEnvironmentToHistory(new LinkRequest(dev, prod, devBase.hash(), true, false));
+        assertThat(link.mergeCommit()).isNotNull();
+        assertThat(link.newHead()).isEqualTo(link.mergeCommit().hash());
+        assertThat(link.mergeCommit().parentHash()).isEqualTo(prodBase.hash());
+        assertThat(link.mergeCommit().secondParentHash()).isEqualTo(devBase.hash());
         assertThat(link.discardedCommits()).isZero();
         assertThat(link.acceptedDifferences()).extracting(c -> c.getObjectName()).anyMatch(n -> n.contains("legacy_code"));
         assertThat(s.storage.getCommitGraph(prod).commits()).extracting(CommitNode::hash)
-                .containsExactlyInAnyOrder(devBase.hash(), prodBase.hash());
+                .containsExactlyInAnyOrder(devBase.hash(), prodBase.hash(), link.newHead());
         // the accepted difference stays visible as an uncommitted change of prod
         assertThat(s.vc.getWorkingTreeStatus(prod).diff().isHasChanges()).isTrue();
     }

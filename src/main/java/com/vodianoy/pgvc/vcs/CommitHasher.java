@@ -39,4 +39,30 @@ final class CommitHasher {
             throw new IllegalStateException(e);
         }
     }
+
+    /**
+     * Merge commits use a new hash version that includes the second parent. Ordinary commits keep the v1 hash, so
+     * every existing hash (and every reference to it) stays valid.
+     */
+    static String hashMerge(String parentHash, String secondParentHash, String author, String message,
+                            String description, String createdAt, String upSql, String downSql, String snapshotJson) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            boolean described = description != null && !description.isBlank();
+            String[] parts = described
+                    ? new String[]{"pgvc-commit-v2", parentHash, secondParentHash, author, message, createdAt, upSql,
+                    downSql, snapshotJson, "description", description}
+                    : new String[]{"pgvc-commit-v2", parentHash, secondParentHash, author, message, createdAt, upSql,
+                    downSql, snapshotJson};
+            for (String part : parts) {
+                byte[] bytes = (part == null ? "" : part).getBytes(StandardCharsets.UTF_8);
+                md.update((bytes.length + ":").getBytes(StandardCharsets.US_ASCII));
+                md.update(bytes);
+                md.update((byte) '\n');
+            }
+            return HexFormat.of().formatHex(md.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }

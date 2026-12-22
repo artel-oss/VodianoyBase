@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class Workspace {
 
-    /** Stable identifier derived from the name (e.g. "scada"). */
+    /** Stable identifier derived from the name (e.g. "main"). */
     private String id;
 
     /** Display name shown on the tab. */

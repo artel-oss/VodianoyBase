@@ -13,7 +13,7 @@ interface Props {
 }
 
 /**
- * Quick selector of the top bar: which schemas of the active database are under version control ("scada, mdc" /
+ * Quick selector of the top bar: which schemas of the active database are under version control ("main, test" /
  * "All schemas"). Opens the schema pane of the database browser; Apply saves the environment.
  */
 export function SchemaQuickPicker({ env, onChanged }: Props) {

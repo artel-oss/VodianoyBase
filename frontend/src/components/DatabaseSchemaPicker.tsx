@@ -10,7 +10,7 @@ export function explicitSchemas(tracked: string[] | undefined | null): string[] 
   return tracked;
 }
 
-/** "scada, mdc +1" / "All schemas". */
+/** "main, test +1" / "All schemas". */
 export function schemasLabel(tracked: string[] | undefined | null, all: string, max = 2): string {
   const list = explicitSchemas(tracked);
   if (!list) return all;

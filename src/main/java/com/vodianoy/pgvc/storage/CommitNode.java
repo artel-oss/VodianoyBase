@@ -8,6 +8,6 @@ import java.time.OffsetDateTime;
  * @param message     one-line summary shown in the graph
  * @param description longer description (details, ticket numbers); null when there is none
  */
-public record CommitNode(String hash, String parentHash, String author, String message, String description,
-                         OffsetDateTime createdAt) {
+public record CommitNode(String hash, String parentHash, String secondParentHash, String author, String message,
+                         String description, OffsetDateTime createdAt) {
 }

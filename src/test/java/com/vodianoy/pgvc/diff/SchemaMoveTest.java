@@ -46,7 +46,7 @@ class SchemaMoveTest {
     }
 
     private static TableModel referencing(long oid, String parent, String suffix) {
-        TableModel child = table(oid, "mdc", "child", col(1, "id", "integer", null),
+        TableModel child = table(oid, "test", "child", col(1, "id", "integer", null),
                 col(2, "parent_id", "integer", null));
         child.getConstraints().put("child_parent_fk",
                 foreignKey(oid + 1000, "child_parent_fk", "parent_id", parent, suffix));
@@ -99,20 +99,20 @@ class SchemaMoveTest {
 
     @Test
     void movedTableAndItsOwnedSequenceUseSetSchemaOnly() {
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel headTable = movedTable(100, "scada", "scada");
-        TableModel liveTable = movedTable(100, "mdc", "mdc");
+        List<String> schemas = List.of("test", "main");
+        TableModel headTable = movedTable(100, "main", "main");
+        TableModel liveTable = movedTable(100, "test", "test");
         DatabaseSnapshot head = tableSnapshot("7:16384@dev", schemas, headTable, serial(500, headTable));
         DatabaseSnapshot live = tableSnapshot("7:16384@dev", schemas, liveTable, serial(500, liveTable));
 
         SchemaDiffResult r = engine.diff(head, live);
 
-        assertThat(r.getUpSql()).contains("ALTER TABLE scada.thing SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER TABLE main.thing SET SCHEMA test;")
                 .doesNotContain("DROP TABLE", "CREATE TABLE", "ALTER SEQUENCE", "SET DEFAULT");
-        assertThat(r.getDownSql()).contains("ALTER TABLE mdc.thing SET SCHEMA scada;")
+        assertThat(r.getDownSql()).contains("ALTER TABLE test.thing SET SCHEMA main;")
                 .doesNotContain("DROP TABLE", "CREATE TABLE", "ALTER SEQUENCE");
         assertThat(r.getChanges()).anyMatch(c -> c.getChangeType() == ChangeType.RENAMED
-                && c.getObjectType() == ObjectType.TABLE && "mdc.thing".equals(c.getObjectName()));
+                && c.getObjectType() == ObjectType.TABLE && "test.thing".equals(c.getObjectName()));
         // the sequence travels with its owning table: it is not a separate drop/create or SET SCHEMA change
         assertThat(r.getChanges()).noneMatch(c -> c.getObjectType() == ObjectType.SEQUENCE);
         assertThat(r.getChanges()).noneMatch(c -> c.getObjectType() == ObjectType.COLUMN);
@@ -124,35 +124,35 @@ class SchemaMoveTest {
     void recreatedOwnedSequenceInAnotherSchemaFollowsItsMovedTable() {
         // A migration script recreated the sequence (new OID) instead of moving it with the table. The table move
         // carries it in the generated UP SQL; the sequence must not become DROP + CREATE in the change list.
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel headTable = movedTable(100, "scada", "scada");
-        TableModel liveTable = movedTable(100, "mdc", "mdc");
+        List<String> schemas = List.of("test", "main");
+        TableModel headTable = movedTable(100, "main", "main");
+        TableModel liveTable = movedTable(100, "test", "test");
         DatabaseSnapshot head = tableSnapshot("7:16384@dev", schemas, headTable, serial(500, headTable));
         DatabaseSnapshot live = tableSnapshot("7:16384@dev", schemas, liveTable, serial(501, liveTable));
 
         SchemaDiffResult r = engine.diff(head, live);
 
-        assertThat(r.getUpSql()).contains("ALTER TABLE scada.thing SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER TABLE main.thing SET SCHEMA test;")
                 .doesNotContain("DROP TABLE", "CREATE TABLE", "DROP SEQUENCE", "CREATE SEQUENCE", "ALTER SEQUENCE");
-        assertThat(r.getDownSql()).contains("ALTER TABLE mdc.thing SET SCHEMA scada;")
+        assertThat(r.getDownSql()).contains("ALTER TABLE test.thing SET SCHEMA main;")
                 .doesNotContain("DROP SEQUENCE", "CREATE SEQUENCE", "ALTER SEQUENCE");
         assertThat(r.getChanges()).noneMatch(c -> c.getObjectType() == ObjectType.SEQUENCE);
     }
 
     @Test
     void recreatedUnownedSequenceInAnotherSchemaIsTreatedAsMove() {
-        List<String> schemas = List.of("mdc", "scada");
-        DatabaseSnapshot head = snapshot("7:16384@dev", schemas, List.of(), List.of(sequence(500, "scada", "s")),
+        List<String> schemas = List.of("test", "main");
+        DatabaseSnapshot head = snapshot("7:16384@dev", schemas, List.of(), List.of(sequence(500, "main", "s")),
                 List.of());
-        DatabaseSnapshot live = snapshot("7:16384@dev", schemas, List.of(), List.of(sequence(501, "mdc", "s")),
+        DatabaseSnapshot live = snapshot("7:16384@dev", schemas, List.of(), List.of(sequence(501, "test", "s")),
                 List.of());
 
         SchemaDiffResult r = engine.diff(head, live);
 
-        assertThat(r.getUpSql()).contains("ALTER SEQUENCE scada.s SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER SEQUENCE main.s SET SCHEMA test;")
                 .doesNotContain("DROP SEQUENCE", "CREATE SEQUENCE");
         assertThat(r.getChanges()).anyMatch(c -> c.getChangeType() == ChangeType.RENAMED
-                && c.getObjectType() == ObjectType.SEQUENCE && "mdc.s".equals(c.getObjectName()));
+                && c.getObjectType() == ObjectType.SEQUENCE && "test.s".equals(c.getObjectName()));
         assertThat(r.getChanges()).noneMatch(c -> c.getObjectType() == ObjectType.SEQUENCE
                 && c.getChangeType() == ChangeType.DELETED);
     }
@@ -161,21 +161,21 @@ class SchemaMoveTest {
 
     @Test
     void movedTableIsRecognisedAcrossEnvironments() {
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel prodTable = movedTable(200, "scada", "scada");
-        TableModel devTable = movedTable(100, "mdc", "mdc");
+        List<String> schemas = List.of("test", "main");
+        TableModel prodTable = movedTable(200, "main", "main");
+        TableModel devTable = movedTable(100, "test", "test");
         DatabaseSnapshot prod = tableSnapshot("9:2@prod", schemas, prodTable, serial(600, prodTable));
         DatabaseSnapshot dev = tableSnapshot("7:1@dev", schemas, devTable, serial(500, devTable));
 
         // what the target must execute to become the reference (dev)
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
-        assertThat(r.getUpSql()).contains("ALTER TABLE scada.thing SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER TABLE main.thing SET SCHEMA test;")
                 .doesNotContain("DROP TABLE", "CREATE TABLE", "ALTER SEQUENCE", "SET DEFAULT");
-        assertThat(r.getDownSql()).contains("ALTER TABLE mdc.thing SET SCHEMA scada;")
+        assertThat(r.getDownSql()).contains("ALTER TABLE test.thing SET SCHEMA main;")
                 .doesNotContain("DROP TABLE", "CREATE TABLE", "ALTER SEQUENCE");
         assertThat(r.getChanges()).anyMatch(c -> c.getChangeType() == ChangeType.RENAMED
-                && c.getObjectType() == ObjectType.TABLE && "mdc.thing".equals(c.getObjectName()));
+                && c.getObjectType() == ObjectType.TABLE && "test.thing".equals(c.getObjectName()));
         assertThat(r.getChanges()).noneMatch(c -> c.getObjectType() == ObjectType.SEQUENCE);
         assertThat(r.getChanges()).noneMatch(c -> c.getChangeType() == ChangeType.DELETED);
     }
@@ -183,72 +183,72 @@ class SchemaMoveTest {
     @Test
     void movedTableIsRecognisedWhenTheHistoryComesFromAnotherEnvironment() {
         // target after a push / link: the HEAD snapshot carries the source environment id and its OIDs
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel headTable = movedTable(100, "scada", "scada");
-        TableModel liveTable = movedTable(200, "mdc", "mdc");
+        List<String> schemas = List.of("test", "main");
+        TableModel headTable = movedTable(100, "main", "main");
+        TableModel liveTable = movedTable(200, "test", "test");
         DatabaseSnapshot head = tableSnapshot("7:16384@dev", schemas, headTable, serial(500, headTable));
         DatabaseSnapshot live = tableSnapshot("9:16384@prod", schemas, liveTable, serial(600, liveTable));
 
         SchemaDiffResult r = engine.diff(head, live);
 
-        assertThat(r.getUpSql()).contains("ALTER TABLE scada.thing SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER TABLE main.thing SET SCHEMA test;")
                 .doesNotContain("DROP TABLE", "CREATE TABLE", "ALTER SEQUENCE");
-        assertThat(r.getDownSql()).contains("ALTER TABLE mdc.thing SET SCHEMA scada;");
+        assertThat(r.getDownSql()).contains("ALTER TABLE test.thing SET SCHEMA main;");
         assertThat(r.getChanges()).anyMatch(c -> c.getChangeType() == ChangeType.RENAMED
-                && c.getObjectType() == ObjectType.TABLE && "mdc.thing".equals(c.getObjectName()));
+                && c.getObjectType() == ObjectType.TABLE && "test.thing".equals(c.getObjectName()));
     }
 
     @Test
     void foreignKeysReferencingAMovedTableAreNotReportedAsChanges() {
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel prodParent = table(100, "scada", "parent", col(1, "id", "integer", null));
-        TableModel devParent = table(300, "mdc", "parent", col(1, "id", "integer", null));
+        List<String> schemas = List.of("test", "main");
+        TableModel prodParent = table(100, "main", "parent", col(1, "id", "integer", null));
+        TableModel devParent = table(300, "test", "parent", col(1, "id", "integer", null));
         DatabaseSnapshot prod = snapshot("9:2@prod", schemas,
-                List.of(prodParent, referencing(200, "scada.parent", "")), List.of(), List.of());
+                List.of(prodParent, referencing(200, "main.parent", "")), List.of(), List.of());
         DatabaseSnapshot dev = snapshot("7:1@dev", schemas,
-                List.of(devParent, referencing(400, "mdc.parent", "")), List.of(), List.of());
+                List.of(devParent, referencing(400, "test.parent", "")), List.of(), List.of());
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
-        assertThat(r.getUpSql()).contains("ALTER TABLE scada.parent SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER TABLE main.parent SET SCHEMA test;")
                 .doesNotContain("DROP CONSTRAINT", "ADD CONSTRAINT", "DROP TABLE", "CREATE TABLE");
         assertThat(r.getChanges()).anyMatch(c -> c.getChangeType() == ChangeType.RENAMED
-                && c.getObjectType() == ObjectType.TABLE && "mdc.parent".equals(c.getObjectName()));
+                && c.getObjectType() == ObjectType.TABLE && "test.parent".equals(c.getObjectName()));
         assertThat(r.getChanges()).noneMatch(c -> c.getObjectType() == ObjectType.CONSTRAINT);
     }
 
     @Test
     void aForeignKeyThatReallyChangedIsStillReported() {
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel prodParent = table(100, "scada", "parent", col(1, "id", "integer", null));
-        TableModel devParent = table(300, "mdc", "parent", col(1, "id", "integer", null));
+        List<String> schemas = List.of("test", "main");
+        TableModel prodParent = table(100, "main", "parent", col(1, "id", "integer", null));
+        TableModel devParent = table(300, "test", "parent", col(1, "id", "integer", null));
         DatabaseSnapshot prod = snapshot("9:2@prod", schemas,
-                List.of(prodParent, referencing(200, "scada.parent", "")), List.of(), List.of());
+                List.of(prodParent, referencing(200, "main.parent", "")), List.of(), List.of());
         DatabaseSnapshot dev = snapshot("7:1@dev", schemas,
-                List.of(devParent, referencing(400, "mdc.parent", " ON DELETE CASCADE")), List.of(), List.of());
+                List.of(devParent, referencing(400, "test.parent", " ON DELETE CASCADE")), List.of(), List.of());
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
-        assertThat(r.getUpSql()).contains("ALTER TABLE scada.parent SET SCHEMA mdc;")
-                .contains("ALTER TABLE mdc.child DROP CONSTRAINT child_parent_fk;")
-                .contains("ALTER TABLE mdc.child ADD CONSTRAINT child_parent_fk FOREIGN KEY (parent_id)"
-                        + " REFERENCES mdc.parent(id) ON DELETE CASCADE;");
+        assertThat(r.getUpSql()).contains("ALTER TABLE main.parent SET SCHEMA test;")
+                .contains("ALTER TABLE test.child DROP CONSTRAINT child_parent_fk;")
+                .contains("ALTER TABLE test.child ADD CONSTRAINT child_parent_fk FOREIGN KEY (parent_id)"
+                        + " REFERENCES test.parent(id) ON DELETE CASCADE;");
         assertThat(r.getChanges()).anyMatch(c -> c.getObjectType() == ObjectType.CONSTRAINT
                 && c.getChangeType() == ChangeType.MODIFIED);
     }
 
     @Test
     void aTableWithDifferentColumnsIsNotMistakenForAMove() {
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel prodTable = table(200, "scada", "thing", col(1, "id", "integer", null),
+        List<String> schemas = List.of("test", "main");
+        TableModel prodTable = table(200, "main", "thing", col(1, "id", "integer", null),
                 col(2, "amount", "numeric(10,2)", null));
-        TableModel devTable = table(100, "mdc", "thing", col(1, "id", "integer", null));
+        TableModel devTable = table(100, "test", "thing", col(1, "id", "integer", null));
         DatabaseSnapshot prod = snapshot("9:2@prod", schemas, List.of(prodTable), List.of(), List.of());
         DatabaseSnapshot dev = snapshot("7:1@dev", schemas, List.of(devTable), List.of(), List.of());
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
-        assertThat(r.getUpSql()).contains("DROP TABLE scada.thing;").contains("CREATE TABLE mdc.thing")
+        assertThat(r.getUpSql()).contains("DROP TABLE main.thing;").contains("CREATE TABLE test.thing")
                 .doesNotContain("SET SCHEMA");
         assertThat(r.getChanges()).anyMatch(c -> c.getObjectType() == ObjectType.TABLE
                 && c.getChangeType() == ChangeType.DELETED);
@@ -275,47 +275,47 @@ class SchemaMoveTest {
 
     @Test
     void movedViewUsesAlterViewSetSchema() {
-        List<String> schemas = List.of("mdc", "scada");
-        DatabaseSnapshot prod = snapshot("9:2@prod", schemas, List.of(), List.of(), List.of(view(200, "scada", "v")));
-        DatabaseSnapshot dev = snapshot("7:1@dev", schemas, List.of(), List.of(), List.of(view(100, "mdc", "v")));
+        List<String> schemas = List.of("test", "main");
+        DatabaseSnapshot prod = snapshot("9:2@prod", schemas, List.of(), List.of(), List.of(view(200, "main", "v")));
+        DatabaseSnapshot dev = snapshot("7:1@dev", schemas, List.of(), List.of(), List.of(view(100, "test", "v")));
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
-        assertThat(r.getUpSql()).contains("ALTER VIEW scada.v SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER VIEW main.v SET SCHEMA test;")
                 .doesNotContain("DROP VIEW", "CREATE OR REPLACE VIEW");
-        assertThat(r.getDownSql()).contains("ALTER VIEW mdc.v SET SCHEMA scada;");
+        assertThat(r.getDownSql()).contains("ALTER VIEW test.v SET SCHEMA main;");
     }
 
     @Test
     void standaloneSequenceMoveUsesAlterSequenceSetSchema() {
-        List<String> schemas = List.of("mdc", "scada");
-        DatabaseSnapshot prod = snapshot("9:2@prod", schemas, List.of(), List.of(sequence(200, "scada", "s")),
+        List<String> schemas = List.of("test", "main");
+        DatabaseSnapshot prod = snapshot("9:2@prod", schemas, List.of(), List.of(sequence(200, "main", "s")),
                 List.of());
-        DatabaseSnapshot dev = snapshot("7:1@dev", schemas, List.of(), List.of(sequence(100, "mdc", "s")),
+        DatabaseSnapshot dev = snapshot("7:1@dev", schemas, List.of(), List.of(sequence(100, "test", "s")),
                 List.of());
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
-        assertThat(r.getUpSql()).contains("ALTER SEQUENCE scada.s SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER SEQUENCE main.s SET SCHEMA test;")
                 .doesNotContain("DROP SEQUENCE", "CREATE SEQUENCE");
-        assertThat(r.getDownSql()).contains("ALTER SEQUENCE mdc.s SET SCHEMA scada;");
+        assertThat(r.getDownSql()).contains("ALTER SEQUENCE test.s SET SCHEMA main;");
     }
 
     @Test
     void sequenceMoveIsRecognisedWhenOwnershipMetadataDiffers() {
-        List<String> schemas = List.of("mdc", "scada");
-        SequenceModel owned = ownedSequence(200, "scada", "s", "scada.thing", "id");
-        SequenceModel unowned = sequence(100, "mdc", "s");
+        List<String> schemas = List.of("test", "main");
+        SequenceModel owned = ownedSequence(200, "main", "s", "main.thing", "id");
+        SequenceModel unowned = sequence(100, "test", "s");
         DatabaseSnapshot prod = snapshot("9:2@prod", schemas, List.of(), List.of(owned), List.of());
         DatabaseSnapshot dev = snapshot("7:1@dev", schemas, List.of(), List.of(unowned), List.of());
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
-        assertThat(r.getUpSql()).contains("ALTER SEQUENCE scada.s SET SCHEMA mdc;")
+        assertThat(r.getUpSql()).contains("ALTER SEQUENCE main.s SET SCHEMA test;")
                 .doesNotContain("DROP SEQUENCE", "CREATE SEQUENCE");
-        assertThat(r.getDownSql()).contains("ALTER SEQUENCE mdc.s SET SCHEMA scada;");
+        assertThat(r.getDownSql()).contains("ALTER SEQUENCE test.s SET SCHEMA main;");
         assertThat(r.getChanges()).anyMatch(c -> c.getChangeType() == ChangeType.RENAMED
-                && c.getObjectType() == ObjectType.SEQUENCE && "mdc.s".equals(c.getObjectName()));
+                && c.getObjectType() == ObjectType.SEQUENCE && "test.s".equals(c.getObjectName()));
     }
 
     @Test
@@ -341,15 +341,15 @@ class SchemaMoveTest {
 
     @Test
     void aSequenceUsedByAColumnDefaultIsLinkedToItsTable() {
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel prodTable = table(200, "scada", "counter_types",
-                col(1, "id", "integer", "nextval('scada.counter_type_id_seq'::regclass)"));
-        TableModel devTable = table(100, "mdc", "counter_types",
-                col(1, "id", "integer", "nextval('mdc.counter_type_id_seq'::regclass)"));
+        List<String> schemas = List.of("test", "main");
+        TableModel prodTable = table(200, "main", "items",
+                col(1, "id", "integer", "nextval('main.items_id_seq'::regclass)"));
+        TableModel devTable = table(100, "test", "items",
+                col(1, "id", "integer", "nextval('test.items_id_seq'::regclass)"));
         DatabaseSnapshot prod = tableSnapshot("9:2@prod", schemas, prodTable,
-                sequence(600, "scada", "counter_type_id_seq"));
+                sequence(600, "main", "items_id_seq"));
         DatabaseSnapshot dev = tableSnapshot("7:1@dev", schemas, devTable,
-                sequence(500, "mdc", "counter_type_id_seq"));
+                sequence(500, "test", "items_id_seq"));
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
@@ -357,44 +357,44 @@ class SchemaMoveTest {
                 .filter(c -> c.getObjectType() == ObjectType.SEQUENCE
                         && c.getChangeType() == ChangeType.RENAMED)
                 .findFirst().orElseThrow();
-        assertThat(seq.getObjectName()).isEqualTo("mdc.counter_type_id_seq");
-        assertThat(seq.getRelatedTable()).isEqualTo("mdc.counter_types");
+        assertThat(seq.getObjectName()).isEqualTo("test.items_id_seq");
+        assertThat(seq.getRelatedTable()).isEqualTo("test.items");
     }
 
     @Test
     void deletedAndAddedSequencesAreLinkedToTheirTablesForGrouping() {
-        List<String> schemas = List.of("mdc", "scada");
-        TableModel prodTable = table(200, "scada", "counter_types",
-                col(1, "id", "integer", "nextval('scada.old_counter_seq'::regclass)"));
-        TableModel devTable = table(100, "mdc", "counter_types",
-                col(1, "id", "integer", "nextval('mdc.new_counter_seq'::regclass)"));
+        List<String> schemas = List.of("test", "main");
+        TableModel prodTable = table(200, "main", "items",
+                col(1, "id", "integer", "nextval('main.old_counter_seq'::regclass)"));
+        TableModel devTable = table(100, "test", "items",
+                col(1, "id", "integer", "nextval('test.new_counter_seq'::regclass)"));
         DatabaseSnapshot prod = tableSnapshot("9:2@prod", schemas, prodTable,
-                sequence(600, "scada", "old_counter_seq"));
+                sequence(600, "main", "old_counter_seq"));
         DatabaseSnapshot dev = tableSnapshot("7:1@dev", schemas, devTable,
-                sequence(500, "mdc", "new_counter_seq"));
+                sequence(500, "test", "new_counter_seq"));
 
         SchemaDiffResult r = engine.diffAcrossEnvironments(prod, dev);
 
         assertThat(r.getChanges()).anyMatch(c -> c.getObjectType() == ObjectType.SEQUENCE
                 && c.getChangeType() == ChangeType.DELETED
-                && "mdc.counter_types".equals(c.getRelatedTable()));
+                && "test.items".equals(c.getRelatedTable()));
         assertThat(r.getChanges()).anyMatch(c -> c.getObjectType() == ObjectType.SEQUENCE
                 && c.getChangeType() == ChangeType.ADDED
-                && "mdc.counter_types".equals(c.getRelatedTable()));
+                && "test.items".equals(c.getRelatedTable()));
     }
 
     @Test
     void partitionsAreLinkedToTheirParentTableForGrouping() {
-        List<String> schemas = List.of("mdc", "public");
-        TableModel prodParent = table(100, "public", "using_calculated_value", col(1, "id", "integer", null));
-        TableModel prodPartition = table(200, "public", "using_calculated_value_2023_01",
+        List<String> schemas = List.of("test", "public");
+        TableModel prodParent = table(100, "public", "sample", col(1, "id", "integer", null));
+        TableModel prodPartition = table(200, "public", "sample_2023_01",
                 col(1, "id", "integer", null));
-        prodPartition.setParentTable("public.using_calculated_value");
+        prodPartition.setParentTable("public.sample");
         prodPartition.setPartitionBoundExpr("FOR VALUES FROM ('2023-01-01') TO ('2024-01-01')");
-        TableModel devParent = table(300, "mdc", "using_calculated_value", col(1, "id", "integer", null));
-        TableModel devPartition = table(400, "mdc", "using_calculated_value_2023_01",
+        TableModel devParent = table(300, "test", "sample", col(1, "id", "integer", null));
+        TableModel devPartition = table(400, "test", "sample_2023_01",
                 col(1, "id", "integer", null));
-        devPartition.setParentTable("mdc.using_calculated_value");
+        devPartition.setParentTable("test.sample");
         devPartition.setPartitionBoundExpr("FOR VALUES FROM ('2023-01-01') TO ('2024-01-01')");
         DatabaseSnapshot prod = snapshot("9:2@prod", schemas, List.of(prodParent, prodPartition), List.of(), List.of());
         DatabaseSnapshot dev = snapshot("7:1@dev", schemas, List.of(devParent, devPartition), List.of(), List.of());
@@ -403,10 +403,10 @@ class SchemaMoveTest {
 
         assertThat(r.getChanges()).anyMatch(c -> c.getObjectType() == ObjectType.PARTITION
                 && c.getChangeType() == ChangeType.RENAMED
-                && "mdc.using_calculated_value_2023_01".equals(c.getObjectName())
-                && "mdc.using_calculated_value".equals(c.getRelatedTable()));
+                && "test.sample_2023_01".equals(c.getObjectName())
+                && "test.sample".equals(c.getRelatedTable()));
         assertThat(r.getChanges()).anyMatch(c -> c.getObjectType() == ObjectType.TABLE
                 && c.getChangeType() == ChangeType.RENAMED
-                && "mdc.using_calculated_value".equals(c.getObjectName()));
+                && "test.sample".equals(c.getObjectName()));
     }
 }

@@ -211,7 +211,7 @@ await step('14-rollback', async () => {
 await step('15-link-panel', async () => {
   await page.getByRole('button', { name: /Sync \/ Push/ }).click();
   await page.getByLabel('To (target)').selectOption('qa');
-  await page.getByText(/Link QA to the history of Dev/).waitFor({ timeout: 15000 });
+  await page.getByText(/Merge Dev history into QA/).waitFor({ timeout: 15000 });
   await page.getByText('matches commit').waitFor({ timeout: 15000 });
   await shot('15-link-panel');
 });
@@ -219,20 +219,19 @@ await step('15b-link-preview', async () => {
   // Prod diverged (hotfix index): the preview lists what Prod has differently from the Dev commit
   await page.getByLabel('To (target)').selectOption('prod');
   await page.getByText(/What Prod lacks or has differently compared with/).waitFor({ timeout: 15000 });
-  await page.getByTestId('link-preview').getByText('sales.orders_status_hotfix_idx').first().waitFor({ timeout: 5000 });
+  await page.getByTestId('link-preview').getByText('sales.items_status_idx').first().waitFor({ timeout: 5000 });
   await page.getByText(/SQL that brings Prod to the commit/).click();
-  await page.getByTestId('link-preview').getByText(/DROP INDEX sales.orders_status_hotfix_idx/).waitFor({ timeout: 5000 });
+  await page.getByTestId('link-preview').getByText(/DROP INDEX sales.items_status_idx/).waitFor({ timeout: 5000 });
   await shot('15b-link-preview');
   await page.getByLabel('To (target)').selectOption('qa');
   await page.getByText('matches commit').waitFor({ timeout: 15000 });
 });
 await step('16-linked-then-push', async () => {
-  await page.getByRole('button', { name: /^Link to / }).click();
-  await toast(/linked to/);
-  await page.getByText('Commits to push').waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: /^Merge .* into QA$/ }).click();
+  await toast(/merged into QA with merge commit/);
   await shot('16-linked');
-  await page.getByRole('button', { name: /^Push \d+ commit/ }).click();
-  await toast(/Pushed/);
+  await page.keyboard.press('Escape');
+  await page.getByText('Merge Dev into QA').first().waitFor({ timeout: 15000 });
   await shot('16-linked-then-push');
 });
 
@@ -355,7 +354,7 @@ await step('16m-matrix-cell', async () => {
   if (prodColumn < 0) throw new Error(`no Prod column in ${header.join(' | ')}`);
   await row.first().locator('td').nth(prodColumn).getByRole('button').click();
   await page.getByText(/SQL that brings Prod to the baseline Dev/).first().waitFor({ timeout: 5000 });
-  await page.getByText(/orders_status_hotfix_idx/).first().waitFor({ timeout: 10000 });
+  await page.getByText(/items_status_idx/).first().waitFor({ timeout: 10000 });
   await shot('16m-matrix-cell');
 });
 await step('16n-matrix-ignore-pattern', async () => {
@@ -572,27 +571,27 @@ await step('17h-down-pattern-copy', async () => {
   if (!r.ok()) throw new Error(`discard ${r.status()}: ${await r.text()}`);
 });
 await step('17i-group-by-entity', async () => {
-  psql('demo_dev', `CREATE SCHEMA scada; CREATE SCHEMA mdc;
-    CREATE TABLE scada.mnemo_schemes (id serial PRIMARY KEY, title text NOT NULL);
-    CREATE TABLE mdc.mnemo_schemes (LIKE scada.mnemo_schemes INCLUDING ALL);
-    CREATE VIEW mdc.v_mnemo_schemes AS SELECT id, title FROM mdc.mnemo_schemes;`);
+  psql('demo_dev', `CREATE SCHEMA main; CREATE SCHEMA test;
+    CREATE TABLE main.items (id serial PRIMARY KEY, title text NOT NULL);
+    CREATE TABLE test.items (LIKE main.items INCLUDING ALL);
+    CREATE VIEW test.v_items AS SELECT id, title FROM test.items;`);
   await openWorkingTree();
   const inspector = page.getByRole('complementary', { name: 'Inspector' });
-  const group = inspector.locator('[data-group="mnemo_schemes"]');
-  await group.getByText(/related changes: (scada, mdc|mdc, scada)/).waitFor({ timeout: 10000 });
-  for (const name of ['scada.mnemo_schemes', 'scada.mnemo_schemes_id_seq', 'mdc.mnemo_schemes', 'mdc.v_mnemo_schemes']) {
+  const group = inspector.locator('[data-group="items"]');
+  await group.getByText(/related changes: (main, test|test, main)/).waitFor({ timeout: 10000 });
+  for (const name of ['main.items', 'main.items_id_seq', 'test.items', 'test.v_items']) {
     await group.getByText(name, { exact: true }).first().waitFor({ timeout: 5000 });
   }
   await group.locator('[data-group-count="ADDED"]').waitFor({ timeout: 2000 });
   await shot('17i-group-by-entity');
   // the group checkbox selects every change of the group
-  await page.getByLabel('Select all changes of mnemo_schemes').check();
+  await page.getByLabel('Select all changes of items').check();
   await page.getByRole('button', { name: /Discard selected \([4-9]\)/ }).waitFor({ timeout: 5000 });
-  await page.getByLabel('Select all changes of mnemo_schemes').uncheck();
+  await page.getByLabel('Select all changes of items').uncheck();
   // collapse / expand
-  await group.getByRole('button', { name: /mnemo_schemes/ }).first().click();
-  if (await group.getByText('mdc.v_mnemo_schemes', { exact: true }).count()) throw new Error('the group did not collapse');
-  await group.getByRole('button', { name: /mnemo_schemes/ }).first().click();
+  await group.getByRole('button', { name: /items/ }).first().click();
+  if (await group.getByText('test.v_items', { exact: true }).count()) throw new Error('the group did not collapse');
+  await group.getByRole('button', { name: /items/ }).first().click();
   // flat list
   await page.getByRole('button', { name: '📄 Flat List' }).click();
   if (await inspector.locator('[data-group]').count()) throw new Error('still grouped');
@@ -602,17 +601,17 @@ await step('17i-group-by-entity', async () => {
 await step('17j-cross-schema-sequence', async () => {
   const inspector = page.getByRole('complementary', { name: 'Inspector' });
   await inspector.locator('[data-quick-fix="CROSS_SCHEMA_SEQUENCE"]').first().waitFor({ timeout: 10000 });
-  await inspector.getByText('mdc.mnemo_schemes', { exact: true }).first().click();
+  await inspector.getByText('test.items', { exact: true }).first().click();
   const fix = inspector.getByTestId('quick-fix').first();
-  await fix.getByText(/Column id of mdc\.mnemo_schemes uses the sequence of another schema \(scada\.mnemo_schemes_id_seq\)/).waitFor({ timeout: 5000 });
-  await fix.getByText(/SET DEFAULT nextval\('mdc\.mnemo_schemes_id_seq'::regclass\)/).waitFor({ timeout: 5000 });
+  await fix.getByText(/Column id of test\.items uses the sequence of another schema \(main\.items_id_seq\)/).waitFor({ timeout: 5000 });
+  await fix.getByText(/SET DEFAULT nextval\('test\.items_id_seq'::regclass\)/).waitFor({ timeout: 5000 });
   await shot('17j-cross-schema-sequence');
   await fix.getByRole('button', { name: '▶ Apply to database' }).click();
-  await toast(/Quick fix applied to mdc\.mnemo_schemes\.id/);
+  await toast(/Quick fix applied to test\.items\.id/);
   await page.waitForTimeout(1500);
   if (await inspector.locator('[data-quick-fix="CROSS_SCHEMA_SEQUENCE"]').count()) throw new Error('the quick fix is still offered');
   await shot('17j-quick-fix-applied');
-  psql('demo_dev', 'DROP SCHEMA mdc CASCADE; DROP SCHEMA scada CASCADE;');
+  psql('demo_dev', 'DROP SCHEMA test CASCADE; DROP SCHEMA main CASCADE;');
 });
 await step('17k-refresh-timing', async () => {
   await page.reload({ waitUntil: 'networkidle' });
