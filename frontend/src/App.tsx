@@ -253,15 +253,38 @@ function Workspace() {
 
         <section className="relative min-h-0 bg-kraken-bg" aria-label={t('app.commitGraph')}>
           {environments.length === 0 && !data.loading ? (
-            <EmptyState
-              title={t('app.welcomeTitle')}
-              text={t('app.welcomeText')}
-              action={
-                <button className="btn btn-primary" onClick={() => setModal({ kind: 'environments' })}>
-                  <Plus size={14} /> {t('app.addDatabase')}
-                </button>
-              }
-            />
+            (() => {
+              const otherWorkspace = data.workspaces.find((w) => !w.active && w.environmentCount > 0);
+              return (
+                <EmptyState
+                  title={otherWorkspace ? t('app.emptyWorkspaceTitle') : t('app.welcomeTitle')}
+                  text={
+                    otherWorkspace
+                      ? t('app.emptyWorkspaceText', { name: otherWorkspace.name, count: otherWorkspace.environmentCount })
+                      : t('app.welcomeText')
+                  }
+                  action={
+                    <div className="flex flex-wrap gap-2">
+                      {otherWorkspace && (
+                        <button
+                          className="btn btn-primary"
+                          onClick={() => {
+                            setSelected(null);
+                            setModal({ kind: 'none' });
+                            void data.setActiveWorkspace(otherWorkspace.id);
+                          }}
+                        >
+                          {t('app.openWorkspace', { name: otherWorkspace.name })}
+                        </button>
+                      )}
+                      <button className={otherWorkspace ? 'btn' : 'btn btn-primary'} onClick={() => setModal({ kind: 'environments' })}>
+                        <Plus size={14} /> {t('app.addDatabase')}
+                      </button>
+                    </div>
+                  }
+                />
+              );
+            })()
           ) : graph && graph.commits.length === 0 && !hasChanges ? (
             <EmptyState
               title={t('app.noCommitsTitle')}

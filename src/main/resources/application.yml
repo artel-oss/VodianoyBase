@@ -31,6 +31,8 @@ pgvc:
   # defaults for every executed migration / rollback / push (SET LOCAL ...)
   lock-timeout: 3s
   statement-timeout: 60s
+  # open the UI in the desktop browser once the server is ready (disable on a headless server)
+  open-browser: true
 
 logging:
   level:

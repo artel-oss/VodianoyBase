@@ -82,6 +82,9 @@ public class EnvironmentManagerService implements DisposableBean {
     /** Guarded by {@link #lock}. */
     private EnvironmentsFile state;
 
+    /** Set by {@link #normalizeLoaded}: the file of an older version was converted and should be saved once. */
+    private boolean normalizedLoadChanged;
+
     /** Pool + templates of one environment. */
     record EnvironmentConnection(HikariDataSource dataSource, JdbcTemplate jdbcTemplate,
                                  TransactionTemplate transactionTemplate) {
@@ -91,7 +94,16 @@ public class EnvironmentManagerService implements DisposableBean {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.file = Path.of(properties.getEnvironmentsFile()).toAbsolutePath().normalize();
+        boolean existed = Files.exists(file);
         this.state = load();
+        if (existed && normalizedLoadChanged) {
+            try {
+                persist();
+                log.info("Migrated workspace metadata saved to {}", file);
+            } catch (RuntimeException e) {
+                log.warn("Cannot save migrated workspace metadata to {}: {}", file, e.getMessage());
+            }
+        }
         log.info("Environments file: {} ({} environment(s))", file, state.getEnvironments().size());
     }
 
@@ -777,6 +789,8 @@ public class EnvironmentManagerService implements DisposableBean {
             e.setTrackedSchemas(normalizeSchemas(e.getTrackedSchemas()));
         }
 
+        boolean changed = false;
+        int rawWorkspaceCount = loaded.getWorkspaces().size();
         List<Workspace> workspaces = new ArrayList<>();
         Set<String> workspaceIds = new LinkedHashSet<>();
         for (Workspace w : loaded.getWorkspaces()) {
@@ -794,14 +808,27 @@ public class EnvironmentManagerService implements DisposableBean {
         loaded.setWorkspaces(workspaces);
         if (loaded.getWorkspaces().isEmpty()) {
             loaded.getWorkspaces().add(Workspace.builder().id(DEFAULT_WORKSPACE_ID).name(DEFAULT_WORKSPACE_NAME).build());
+            changed = true;
+        } else if (workspaces.size() != rawWorkspaceCount) {
+            changed = true;
         }
 
+        // Environments without workspace metadata (files of versions before workspaces, or a hand-written/partial
+        // file) belong to the currently opened workspace. That way opening an existing project never shows an empty
+        // tab: the current project is adopted by the active workspace, or by Default / the first workspace.
+        String activeWorkspaceId = trim(loaded.getActiveWorkspaceId());
         Workspace fallback = loaded.getWorkspaces().stream()
-                .filter(w -> w.getId().equals(DEFAULT_WORKSPACE_ID)).findFirst().orElse(loaded.getWorkspaces().get(0));
+                .filter(w -> w.getId().equals(activeWorkspaceId)).findFirst()
+                .orElseGet(() -> loaded.getWorkspaces().stream()
+                        .filter(w -> w.getId().equals(DEFAULT_WORKSPACE_ID)).findFirst()
+                        .orElse(loaded.getWorkspaces().get(0)));
         for (Environment e : loaded.getEnvironments()) {
             String workspaceId = trim(e.getWorkspaceId());
             boolean known = workspaceId != null
                     && loaded.getWorkspaces().stream().anyMatch(w -> w.getId().equals(workspaceId));
+            if (!known) {
+                changed = true;
+            }
             e.setWorkspaceId(known ? workspaceId : fallback.getId());
         }
 
@@ -814,6 +841,7 @@ public class EnvironmentManagerService implements DisposableBean {
             active = loaded.getWorkspaces().stream().filter(w -> w.getId().equals(legacyWorkspaceId)).findFirst()
                     .orElse(loaded.getWorkspaces().get(0));
             loaded.setActiveWorkspaceId(active.getId());
+            changed = true;
         }
         final Workspace activeWorkspace = active;
         if (activeWorkspace.getActiveEnvironmentId() == null || activeWorkspace.getActiveEnvironmentId().isBlank()) {
@@ -821,6 +849,7 @@ public class EnvironmentManagerService implements DisposableBean {
                     .anyMatch(e -> e.getId().equals(legacyActive) && activeWorkspace.getId().equals(e.getWorkspaceId()));
             if (legacyInActive) {
                 activeWorkspace.setActiveEnvironmentId(legacyActive);
+                changed = true;
             }
         }
         for (Workspace w : loaded.getWorkspaces()) {
@@ -831,9 +860,11 @@ public class EnvironmentManagerService implements DisposableBean {
                 w.setActiveEnvironmentId(loaded.getEnvironments().stream()
                         .filter(e -> w.getId().equals(e.getWorkspaceId())).map(Environment::getId)
                         .findFirst().orElse(null));
+                changed = true;
             }
         }
         loaded.setActiveEnvironmentId(active.getActiveEnvironmentId());
+        normalizedLoadChanged = changed;
         return loaded;
     }
 

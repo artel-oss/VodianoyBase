@@ -86,7 +86,8 @@ function portableReadme(version, platform) {
     'Start',
     '  1. Extract the archive to any folder.',
     `  2. ${runLine}`,
-    '  3. Open http://localhost:8765 in a browser.',
+    '  3. VodianoyBase opens http://localhost:8765 in your default browser automatically.',
+    '     If it did not open, enter the address manually.',
     '',
     'The bundled launcher uses pgvc-environments.json next to the application (the folder next to',
     'VodianoyBase.exe on Windows, the app folder on Linux, or the folder with VodianoyBase.app on macOS).',
@@ -152,6 +153,7 @@ function main() {
     '--dest', DEST,
     '--add-modules', MODULES,
     '--java-options', '-Dfile.encoding=UTF-8',
+    '--java-options', '-Dpgvc.open-browser=true',
     '--java-options', configOption,
   ];
   if (process.platform === 'win32') {
