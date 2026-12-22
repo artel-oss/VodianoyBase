@@ -47,6 +47,11 @@ public class VodianoyBaseApplication {
             System.exit(SpringApplication.exit(context));
             return;
         }
-        SpringApplication.run(VodianoyBaseApplication.class, args);
+        SpringApplication app = new SpringApplication(VodianoyBaseApplication.class);
+        // Spring Boot defaults java.awt.headless=true before application.yml is bound; allow the desktop browser
+        // launcher to work instead (headless servers are still skipped in BrowserLauncher and must pass
+        // --pgvc.open-browser=false if they do not want the attempt).
+        app.setHeadless(false);
+        app.run(args);
     }
 }

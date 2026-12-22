@@ -354,6 +354,25 @@ view, последовательности (и последовательнос�
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
 
+## Изменения v1.10.4
+
+**Исправлено открытие браузера на рабочем столе.** В v1.10.3 `BrowserLauncher` проверял
+`GraphicsEnvironment.isHeadless()`, но `SpringApplication` по умолчанию устанавливает `java.awt.headless=true`
+до привязки `application.yml`; поэтому на обычном Windows/macOS запуск считался headless и приложение писало
+«Headless environment: open … manually». Свойство `spring.main.headless=false` в `application.yml` и
+`--spring.main.headless=false` в командной строке этого не исправляли (проверено).
+
+- `VodianoyBaseApplication.main`: для обычного (не `--cli`) запуска создаётся `SpringApplication`,
+  вызывается `app.setHeadless(false)` перед `app.run(args)`. CLI-режим не меняется.
+- `BrowserLauncher`: `GraphicsEnvironment.isHeadless()` и `Desktop.browse(...)` теперь внутри `try/catch
+  Throwable`; при отсутствии Desktop или ошибке AWT URL передаётся ОС-открывателю: Windows
+  `rundll32 url.dll,FileProtocolHandler <url>`, macOS `open <url>`, Linux `xdg-open <url>`. Поток открывается без
+  ожидания и без наследования stdout/stderr; ошибка запуска логируется. В настоящем headless-окружении остаётся
+  INFO-подсказка открыть URL вручную, сервер не падает. `--pgvc.open-browser=false` по-прежнему отключает автозапуск.
+- Проверено: после пересборки jar запуск без специальных флагов на `--server.port=8911` пишет
+  `VodianoyBase UI: http://localhost:8911/` и `Opened http://localhost:8911/ in the default browser`.
+  `BrowserLauncherTest` (URL localhost/wildcard/IPv6/адрес) проходит; полный набор тестов не менялся (259).
+
 ## Изменения v1.10.3
 
 **Проект после обновления виден, браузер открывается сам.**
