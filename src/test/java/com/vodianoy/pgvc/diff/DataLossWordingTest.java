@@ -33,7 +33,7 @@ class DataLossWordingTest {
         for (ColumnModel c : columns) {
             cols.put(c.getName(), c);
         }
-        return TableModel.builder().oid(oid).schemaName("scada").name(name).columns(cols).estimatedRows(rows)
+        return TableModel.builder().oid(oid).schemaName("main").name(name).columns(cols).estimatedRows(rows)
                 .prettySize(size).build();
     }
 
@@ -46,7 +46,7 @@ class DataLossWordingTest {
         for (TableModel x : tables) {
             t.put(x.getQualifiedName(), x);
         }
-        return DatabaseSnapshot.builder().sourceDatabaseId("sys:1@dev").serverVersion(160000).schemas(List.of("scada"))
+        return DatabaseSnapshot.builder().sourceDatabaseId("sys:1@dev").serverVersion(160000).schemas(List.of("main"))
                 .tables(t).build();
     }
 
@@ -64,11 +64,11 @@ class DataLossWordingTest {
         assertThat(item.getDetails()).isEqualTo("already dropped in the live database: its data is lost")
                 .doesNotContain("will be lost");
         assertThat(item.getWarnings()).singleElement().asString()
-                .startsWith("Table scada.archive_datas_double_parameters_2026_06 was already dropped in the live database.")
+                .startsWith("Table main.archive_datas_double_parameters_2026_06 was already dropped in the live database.")
                 .contains("(147 GB / 1692.9M rows) is permanently lost")
                 .contains("restores only an empty structure without rows");
         // the UP SQL of the commit runs on other databases later: its comment describes running it
-        assertThat(r.getUpSql()).contains("-- WARNING: Running this script drops table scada.archive_datas_double_parameters_2026_06"
+        assertThat(r.getUpSql()).contains("-- WARNING: Running this script drops table main.archive_datas_double_parameters_2026_06"
                 + " together with all its data (147 GB / 1692.9M rows).");
     }
 
@@ -80,7 +80,7 @@ class DataLossWordingTest {
         assertThat(item.getDataLoss()).isEqualTo(ChangeItem.WILL_BE_LOST);
         assertThat(item.getDetails()).isEqualTo("will be dropped together with its data");
         assertThat(item.getWarnings()).singleElement().asString()
-                .isEqualTo("Running this script drops table scada.archive_datas_double_parameters_2026_06 together with all its"
+                .isEqualTo("Running this script drops table main.archive_datas_double_parameters_2026_06 together with all its"
                         + " data (147 GB / 1692.9M rows).");
     }
 
@@ -89,7 +89,7 @@ class DataLossWordingTest {
         // the developer created a table: discarding it drops the rows written meanwhile
         SchemaDiffResult r = engine.diff(snapshot(), snapshot(ARCHIVE));
         assertThat(r.getChanges().get(0).getDataLoss()).isNull();
-        assertThat(r.getDownSql()).contains("-- WARNING: Running this script drops table scada.archive_datas_double_parameters_2026_06");
+        assertThat(r.getDownSql()).contains("-- WARNING: Running this script drops table main.archive_datas_double_parameters_2026_06");
     }
 
     @Test
@@ -99,7 +99,7 @@ class DataLossWordingTest {
         assertThat(item.getDataLoss()).isNull();
         assertThat(item.getDetails()).isEqualTo("dropped together with its data");
         assertThat(item.getWarnings()).singleElement().asString()
-                .startsWith("Table scada.archive_datas_double_parameters_2026_06 was dropped together with its data");
+                .startsWith("Table main.archive_datas_double_parameters_2026_06 was dropped together with its data");
     }
 
     @Test
@@ -108,10 +108,10 @@ class DataLossWordingTest {
         TableModel after = table(10, "t", 5_000, "1 MB", col(1, "id"));
         SchemaDiffResult r = engine.diff(snapshot(before), snapshot(after));
         ChangeItem item = r.getChanges().get(0);
-        assertThat(item.getObjectName()).isEqualTo("scada.t.value");
+        assertThat(item.getObjectName()).isEqualTo("main.t.value");
         assertThat(item.getDataLoss()).isEqualTo(ChangeItem.ALREADY_LOST);
         assertThat(item.getWarnings()).singleElement().asString()
-                .startsWith("Column scada.t.value was already dropped in the live database. Its data (1 MB / 5k rows)");
+                .startsWith("Column main.t.value was already dropped in the live database. Its data (1 MB / 5k rows)");
     }
 
     @Test
@@ -121,14 +121,14 @@ class DataLossWordingTest {
         ChangeItem item = r.getChanges().get(0);
         assertThat(item.getDetails()).isEqualTo("уже удалена в живой БД: данные утеряны");
         assertThat(item.getWarnings()).singleElement().asString()
-                .startsWith("Таблица scada.archive_datas_double_parameters_2026_06 уже удалена из живой БД.")
+                .startsWith("Таблица main.archive_datas_double_parameters_2026_06 уже удалена из живой БД.")
                 .contains("Данные (147 GB, строк: 1692.9M) утеряны безвозвратно!")
                 .contains("«Отменить изменения (сброс к HEAD)»")
                 .doesNotContain("dropped").doesNotContain("lost");
 
         SchemaDiffResult planned = engine.compare(snapshot(ARCHIVE), snapshot(), true);
         assertThat(planned.getChanges().get(0).getDetails()).isEqualTo("будет удалена вместе с данными");
-        assertThat(planned.getWarnings()).singleElement().asString().startsWith("При выполнении этого скрипта таблица scada.");
+        assertThat(planned.getWarnings()).singleElement().asString().startsWith("При выполнении этого скрипта таблица main.");
 
         // other changes are translated as well
         TableModel before = table(10, "t", 0, null, col(1, "id"));

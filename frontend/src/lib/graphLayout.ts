@@ -15,6 +15,14 @@ export interface GraphLayout {
   byHash: Map<string, LaidOutCommit>;
 }
 
+/** All parents of a commit: the main parent first, then the second parent of a merge commit. */
+export function parentHashes(commit: GraphCommit): string[] {
+  const parents: string[] = [];
+  if (commit.parentHash) parents.push(commit.parentHash);
+  if (commit.secondParentHash && !parents.includes(commit.secondParentHash)) parents.push(commit.secondParentHash);
+  return parents;
+}
+
 /**
  * Orders commits children-before-parents (newest first among independent commits) and assigns lanes the way
  * `git log --graph` does. Row 0 is drawn at the top, so history grows upwards.
@@ -23,8 +31,10 @@ export function layoutGraph(commits: GraphCommit[]): GraphLayout {
   const byHash = new Map(commits.map((c) => [c.hash, c]));
   const pendingChildren = new Map<string, number>();
   for (const c of commits) {
-    if (c.parentHash && byHash.has(c.parentHash)) {
-      pendingChildren.set(c.parentHash, (pendingChildren.get(c.parentHash) ?? 0) + 1);
+    for (const parent of parentHashes(c)) {
+      if (byHash.has(parent)) {
+        pendingChildren.set(parent, (pendingChildren.get(parent) ?? 0) + 1);
+      }
     }
   }
   const newestFirst = (a: GraphCommit, b: GraphCommit) =>
@@ -38,10 +48,12 @@ export function layoutGraph(commits: GraphCommit[]): GraphLayout {
     const c = ready.shift()!;
     order.push(c);
     emitted.add(c.hash);
-    if (c.parentHash && byHash.has(c.parentHash)) {
-      const left = (pendingChildren.get(c.parentHash) ?? 1) - 1;
-      pendingChildren.set(c.parentHash, left);
-      if (left === 0) ready.push(byHash.get(c.parentHash)!);
+    for (const parent of parentHashes(c)) {
+      if (byHash.has(parent)) {
+        const left = (pendingChildren.get(parent) ?? 1) - 1;
+        pendingChildren.set(parent, left);
+        if (left === 0) ready.push(byHash.get(parent)!);
+      }
     }
   }
   for (const c of [...commits].sort(newestFirst)) {
@@ -62,7 +74,18 @@ export function layoutGraph(commits: GraphCommit[]): GraphLayout {
     for (let j = 0; j < lanes.length; j++) {
       if (j !== lane && lanes[j] === c.hash) lanes[j] = null;
     }
-    lanes[lane] = c.parentHash && byHash.has(c.parentHash) ? c.parentHash : null;
+    const parents = parentHashes(c).filter((parent) => byHash.has(parent));
+    lanes[lane] = parents[0] ?? null;
+    for (let k = 1; k < parents.length; k++) {
+      const parent = parents[k];
+      if (lanes.includes(parent)) continue;
+      let other = lanes.indexOf(null);
+      if (other === -1) {
+        other = lanes.length;
+        lanes.push(null);
+      }
+      lanes[other] = parent;
+    }
     rows.push({ commit: c, lane, row });
   });
 
@@ -73,10 +96,18 @@ export function layoutGraph(commits: GraphCommit[]): GraphLayout {
 /** Hashes of `head` and all its ancestors. */
 export function ancestorsOf(commits: Map<string, GraphCommit>, head: string | null): Set<string> {
   const result = new Set<string>();
-  let current = head;
-  while (current && !result.has(current)) {
+  if (!head) return result;
+  const pending = [head];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (result.has(current)) continue;
     result.add(current);
-    current = commits.get(current)?.parentHash ?? null;
+    const commit = commits.get(current);
+    if (commit) {
+      for (const parent of parentHashes(commit)) {
+        if (!result.has(parent)) pending.push(parent);
+      }
+    }
   }
   return result;
 }

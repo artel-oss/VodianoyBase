@@ -12,7 +12,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { EnvironmentHead, GraphCommit } from '../api/types';
-import { LANE_COLORS, layoutGraph } from '../lib/graphLayout';
+import { LANE_COLORS, layoutGraph, parentHashes } from '../lib/graphLayout';
 import { firstLine, relativeTime, shortHash } from '../lib/format';
 import { useI18n } from '../i18n';
 import { EnvBadge } from './Badges';
@@ -270,11 +270,12 @@ export function CommitGraph({
           switchable: canActivate,
         },
       });
-      if (c.parentHash && layout.byHash.has(c.parentHash)) {
+      for (const parent of parentHashes(c)) {
+        if (!layout.byHash.has(parent)) continue;
         edges.push({
-          id: `${c.hash}->${c.parentHash}`,
+          id: `${c.hash}->${parent}`,
           source: c.hash,
-          target: c.parentHash,
+          target: parent,
           type: 'lane',
           style: { stroke: color(r.lane), strokeWidth: 2 },
         });

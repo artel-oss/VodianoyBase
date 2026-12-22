@@ -163,30 +163,30 @@ class EnvironmentManagerServiceTest {
         service.addEnvironment(env("Prod"));
         service.activateEnvironment("prod");
 
-        Workspace scada = service.addWorkspace("SCADA");
+        Workspace main = service.addWorkspace("MAIN");
 
-        assertThat(scada.getId()).isEqualTo("scada");
-        assertThat(service.getActiveWorkspace()).map(Workspace::getId).contains("scada");
+        assertThat(main.getId()).isEqualTo("main");
+        assertThat(service.getActiveWorkspace()).map(Workspace::getId).contains("main");
         assertThat(service.getActiveEnvironment()).isEmpty();
         assertThat(service.listActiveWorkspaceEnvironments()).isEmpty();
 
-        Environment scadaDev = service.addEnvironment(env("SCADA Dev"));
-        assertThat(scadaDev.getWorkspaceId()).isEqualTo("scada");
-        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("scada-dev");
-        assertThat(service.listActiveWorkspaceEnvironments()).extracting(Environment::getId).containsExactly("scada-dev");
-        assertThat(service.listEnvironments()).extracting(Environment::getId).containsExactly("dev", "prod", "scada-dev");
+        Environment mainDev = service.addEnvironment(env("MAIN Dev"));
+        assertThat(mainDev.getWorkspaceId()).isEqualTo("main");
+        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("main-dev");
+        assertThat(service.listActiveWorkspaceEnvironments()).extracting(Environment::getId).containsExactly("main-dev");
+        assertThat(service.listEnvironments()).extracting(Environment::getId).containsExactly("dev", "prod", "main-dev");
 
         service.activateWorkspace("default");
         assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("prod");
         assertThat(service.listActiveWorkspaceEnvironments()).extracting(Environment::getId).containsExactly("dev", "prod");
 
-        service.activateWorkspace("scada");
-        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("scada-dev");
+        service.activateWorkspace("main");
+        assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("main-dev");
 
         EnvironmentManagerService reloaded = newService();
-        assertThat(reloaded.getActiveWorkspace()).map(Workspace::getId).contains("scada");
-        assertThat(reloaded.getActiveEnvironment()).map(Environment::getId).contains("scada-dev");
-        assertThat(reloaded.listWorkspaceViews()).extracting(WorkspaceView::name).containsExactly("Default", "SCADA");
+        assertThat(reloaded.getActiveWorkspace()).map(Workspace::getId).contains("main");
+        assertThat(reloaded.getActiveEnvironment()).map(Environment::getId).contains("main-dev");
+        assertThat(reloaded.listWorkspaceViews()).extracting(WorkspaceView::name).containsExactly("Default", "MAIN");
         assertThat(reloaded.listWorkspaceViews()).extracting(WorkspaceView::environmentCount).containsExactly(2, 1);
         reloaded.destroy();
     }
@@ -223,16 +223,16 @@ class EnvironmentManagerServiceTest {
         assertThatThrownBy(() -> service.deleteWorkspace("default"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("workspace.last"));
 
-        Workspace scada = service.addWorkspace("SCADA");
+        Workspace main = service.addWorkspace("MAIN");
         assertThat(service.getActiveEnvironment()).isEmpty();
-        assertThatThrownBy(() -> service.renameWorkspace(scada.getId(), " "))
+        assertThatThrownBy(() -> service.renameWorkspace(main.getId(), " "))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("workspace.nameRequired"));
-        assertThatThrownBy(() -> service.addWorkspace("scada"))
+        assertThatThrownBy(() -> service.addWorkspace("main"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("workspace.nameExists"));
-        assertThat(service.renameWorkspace(scada.getId(), "Scada Mode").getName()).isEqualTo("Scada Mode");
+        assertThat(service.renameWorkspace(main.getId(), "Main Mode").getName()).isEqualTo("Main Mode");
 
         service.activateWorkspace("default");
-        service.deleteWorkspace("scada");
+        service.deleteWorkspace("main");
         assertThat(service.listWorkspaceViews()).extracting(WorkspaceView::id).containsExactly("default");
         assertThat(service.getActiveEnvironment()).map(Environment::getId).contains("dev");
 
@@ -292,28 +292,28 @@ class EnvironmentManagerServiceTest {
 
     @Test
     void hostPortAndDatabaseBuildTheJdbcUrl() {
-        Environment saved = service.addEnvironment(Environment.builder().name("Scada").host(" db.local ").port(6432)
-                .databaseName("scada_prod").username("u").trackedSchemas(java.util.List.of("scada", "mdc", "scada", " ")).build());
+        Environment saved = service.addEnvironment(Environment.builder().name("Main").host(" db.local ").port(6432)
+                .databaseName("main_prod").username("u").trackedSchemas(java.util.List.of("main", "test", "main", " ")).build());
 
-        assertThat(saved.getJdbcUrl()).isEqualTo("jdbc:postgresql://db.local:6432/scada_prod");
+        assertThat(saved.getJdbcUrl()).isEqualTo("jdbc:postgresql://db.local:6432/main_prod");
         assertThat(saved.getHost()).isEqualTo("db.local");
         assertThat(saved.getPort()).isEqualTo(6432);
-        assertThat(saved.getDatabaseName()).isEqualTo("scada_prod");
-        assertThat(saved.getTrackedSchemas()).containsExactly("scada", "mdc");
-        assertThat(saved.explicitSchemas()).containsExactly("scada", "mdc");
+        assertThat(saved.getDatabaseName()).isEqualTo("main_prod");
+        assertThat(saved.getTrackedSchemas()).containsExactly("main", "test");
+        assertThat(saved.explicitSchemas()).containsExactly("main", "test");
 
         EnvironmentView view = service.getView(saved.getId());
         assertThat(view.host()).isEqualTo("db.local");
-        assertThat(view.trackedSchemas()).containsExactly("scada", "mdc");
+        assertThat(view.trackedSchemas()).containsExactly("main", "test");
 
         // the parameters of the stored URL survive a change of host / database
-        service.updateEnvironment(saved.getId(), saved.toBuilder().jdbcUrl("jdbc:postgresql://db.local:6432/scada_prod?sslmode=require")
+        service.updateEnvironment(saved.getId(), saved.toBuilder().jdbcUrl("jdbc:postgresql://db.local:6432/main_prod?sslmode=require")
                 .host("").build());
         Environment withParams = service.updateEnvironment(saved.getId(), service.getEnvironment(saved.getId()).toBuilder()
-                .databaseName("scada_test").trackedSchemas(null).build());
-        assertThat(withParams.getJdbcUrl()).isEqualTo("jdbc:postgresql://db.local:6432/scada_test?sslmode=require");
+                .databaseName("main_test").trackedSchemas(null).build());
+        assertThat(withParams.getJdbcUrl()).isEqualTo("jdbc:postgresql://db.local:6432/main_test?sslmode=require");
         // not sent = kept
-        assertThat(withParams.getTrackedSchemas()).containsExactly("scada", "mdc");
+        assertThat(withParams.getTrackedSchemas()).containsExactly("main", "test");
     }
 
     @Test
@@ -326,7 +326,7 @@ class EnvironmentManagerServiceTest {
         assertThat(plain.getDatabaseName()).isEqualTo("Dev");
 
         Environment all = service.addEnvironment(env("Qa").toBuilder()
-                .trackedSchemas(java.util.List.of("scada", Environment.ALL_USER_SCHEMAS)).build());
+                .trackedSchemas(java.util.List.of("main", Environment.ALL_USER_SCHEMAS)).build());
         assertThat(all.getTrackedSchemas()).containsExactly(Environment.ALL_USER_SCHEMAS);
 
         // a file of v1.9.0: no host / port / database / trackedSchemas

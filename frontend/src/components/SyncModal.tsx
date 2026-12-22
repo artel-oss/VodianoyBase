@@ -253,14 +253,14 @@ interface LinkPanelProps {
   onLinked: (result: LinkResult) => void;
 }
 
-/** Baseline: make the target (which already has the schema) part of the source history without running SQL. */
+/** Baseline / merge: connect the target to the source history without running SQL; diverged lines get a merge commit. */
 function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: LinkPanelProps) {
   const toast = useToast();
   const { t, tn, rich } = useI18n();
   const match = comparison.matchingCommit;
+  const merge = !!comparison.targetHead;
   const [commit, setCommit] = useState(match?.hash ?? history[0]?.hash ?? '');
   const [allowDifferences, setAllowDifferences] = useState(false);
-  const [keepOwn, setKeepOwn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isMatch = match !== null && commit === match.hash;
@@ -294,10 +294,12 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
         targetEnvironmentId: comparison.targetEnvironmentId,
         commitHash: commit || null,
         allowSchemaDifferences: allowDifferences,
-        keepTargetCommits: keepOwn,
+        keepTargetCommits: false,
       });
       toast.success(
-        result.discardedCommits
+        result.mergeCommit
+          ? t('link.doneMerge', { target: targetName, source: sourceName, hash: shortHash(result.newHead) })
+          : result.discardedCommits
           ? t('link.doneReplaced', { target: targetName, hash: shortHash(result.newHead), count: result.discardedCommits })
           : t('link.done', { target: targetName, hash: shortHash(result.newHead) }),
       );
@@ -312,10 +314,10 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
   return (
     <div className="rounded-md border border-sky-800 bg-sky-950/30 px-3 py-3">
       <div className="flex items-center gap-2 font-semibold text-sky-200">
-        <Link2 size={15} /> {t('link.title', { target: targetName, source: sourceName })}
+        <Link2 size={15} /> {t(merge ? 'link.mergeTitle' : 'link.title', { target: targetName, source: sourceName })}
       </div>
       <p className="mt-1 text-gray-300">
-        {rich('link.intro', { target: targetName, source: sourceName, noSql: <b>{t('link.noSql')}</b> })}
+        {rich(merge ? 'link.introMerge' : 'link.intro', { target: targetName, source: sourceName, noSql: <b>{t('link.noSql')}</b> })}
       </p>
       {match ? (
         <p className="mt-2 text-teal-300">
@@ -343,7 +345,11 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
           </select>
         </label>
         <button className="btn btn-primary" disabled={busy || !commit} onClick={() => void link()}>
-          <Link2 size={14} /> {busy ? t('link.linking') : t('link.button', { hash: shortHash(commit) })}
+          <Link2 size={14} /> {busy
+            ? t(merge ? 'link.merging' : 'link.linking')
+            : merge
+              ? t('link.mergeButton', { target: targetName, hash: shortHash(commit) })
+              : t('link.button', { hash: shortHash(commit) })}
         </button>
       </div>
       {chosen && after > 0 && (
@@ -378,13 +384,7 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
         {!isMatch && (
           <label className="flex items-center gap-2 text-xs text-gray-400">
             <input type="checkbox" checked={allowDifferences} onChange={(e) => setAllowDifferences(e.target.checked)} />
-            {t('link.allowDifferences', { target: targetName })}
-          </label>
-        )}
-        {comparison.targetHead && (
-          <label className="flex items-center gap-2 text-xs text-gray-400">
-            <input type="checkbox" checked={keepOwn} onChange={(e) => setKeepOwn(e.target.checked)} />
-            {t('link.keepOwn', { target: targetName })}
+            {t(merge ? 'link.allowDifferencesMerge' : 'link.allowDifferences', { target: targetName })}
           </label>
         )}
       </div>

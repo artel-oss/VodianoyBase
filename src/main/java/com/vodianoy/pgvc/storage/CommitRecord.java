@@ -16,6 +16,8 @@ public class CommitRecord {
 
     private String hash;
     private String parentHash;
+    /** Second parent of a merge commit (null for ordinary commits). */
+    private String secondParentHash;
     private String author;
     private String message;
     /** Longer description under the one-line message (null: none; column added in v1.9.0). */
@@ -29,6 +31,6 @@ public class CommitRecord {
     private String ddlLogHistoryJson;
 
     public CommitNode toNode() {
-        return new CommitNode(hash, parentHash, author, message, description, createdAt);
+        return new CommitNode(hash, parentHash, secondParentHash, author, message, description, createdAt);
     }
 }

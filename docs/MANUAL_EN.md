@@ -1,6 +1,6 @@
 # VodianoyBase — User and Architecture Manual
 
-Version 1.10.4. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
+Version 1.10.5. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
 Russian): [TECHNICAL.ru.md](TECHNICAL.ru.md).
 
 The same manual is built into the UI: the **📖 Docs** button in the top bar (works offline — on an isolated site the
@@ -196,7 +196,7 @@ commits of another project never appear in the graph and are not required for op
 
 ### 2.1. First start
 
-1. **Start the application:** `java -jar VodianoyBase-1.10.4.jar` — the default browser opens
+1. **Start the application:** `java -jar VodianoyBase-1.10.5.jar` — the default browser opens
    http://localhost:8765 automatically (with the actual `--server.port`). If it did not open, enter the address manually.
    Disable auto-opening on a headless server with `--pgvc.open-browser=false`.
 2. **Add an environment:** **Environments → Add environment**: name, badge color, **Host**, **Port**, user, password
@@ -284,7 +284,7 @@ the SQL has manual edits — reset those edits first. Amend works with `HEAD` on
 > again" with data loss.
 
 **Grouping and the SQL of a change.** By default the list is grouped by table (**🗂️ Group by Entity / Dependencies**
-next to the search; **📄 Flat List** shows no groups): "📦 mnemo_schemes (6 related changes: scada, mdc, public)"
+next to the search; **📄 Flat List** shows no groups): "📦 items (6 related changes: main, test, public)"
 collects the tables of that name in every schema, their columns, indexes, constraints and sequences, the foreign keys
 of other tables that reference them and views. The group checkbox selects all its changes, the counters show what was
 added, modified and deleted, a click on the header collapses the group. An expanded change shows **UP**, **⚡
@@ -304,9 +304,9 @@ The same grouping is available on the **Changes** tab of the committed commit pa
 or with **Collapse all / Expand all**, and there is a flat-list switch. The chosen view is remembered and shared with the
 Working Tree.
 
-> **Warning.** After `CREATE TABLE mdc.t (LIKE scada.t INCLUDING ALL)` the `id` column of the new table keeps taking
-> numbers from `scada.t_id_seq`. The Working Tree shows "⚠️ Column id of mdc.t uses the sequence of another schema
-> (scada.t_id_seq), possibly copied by CREATE TABLE LIKE!" and a **Quick fix**: SQL that creates `mdc.t_id_seq` (when
+> **Warning.** After `CREATE TABLE test.t (LIKE main.t INCLUDING ALL)` the `id` column of the new table keeps taking
+> numbers from `main.t_id_seq`. The Working Tree shows "⚠️ Column id of test.t uses the sequence of another schema
+> (main.t_id_seq), possibly copied by CREATE TABLE LIKE!" and a **Quick fix**: SQL that creates `test.t_id_seq` (when
 > it is missing), continues after the existing rows and changes the `DEFAULT`. Copy it or run it with **▶ Apply to
 > database** (no commit: the fix then shows up in the Working Tree).
 
@@ -552,8 +552,12 @@ When both databases are reachable over the network from the machine running the 
    target schema is checked against the snapshot of the last commit.
 
 **When the target already has the schema but no shared history (`Diverged`, or a schema without commits),** use
-**Link**: the environment is attached to the commit of the source whose schema equals its live schema. No SQL is
-executed. Afterwards the target is "behind" and later commits are pushed normally.
+**Link**. No SQL is executed. If the target has no commits of its own yet, it is simply attached to the chosen source
+commit (whose schema equals its live schema) and is "behind" as usual.
+If the target already has its own history and the lines diverged, a **merge commit** is created: its first parent is the
+previous HEAD of the target, the second parent is the chosen source commit, and its snapshot equals that chosen commit.
+Both lines are kept and the old target history is not replaced; differences of its live schema from the chosen commit
+stay uncommitted changes. To bring newer source commits in later, use Link again — it creates another merge commit.
 
 > **Tip.** **🌐 N-Database Matrix** compares several environments and snapshots with one baseline at once: it shows
 > where which objects are missing.
@@ -696,7 +700,7 @@ applied.
 | Initialize: "needs a SUPERUSER" | a superuser initializes once; afterwards an ordinary role is enough |
 | DDL does not appear in the log | check the triggers: `SELECT evtname, evtenabled FROM pg_event_trigger WHERE evtname LIKE 'pgvc%';` (`D` = disabled: `ALTER EVENT TRIGGER pgvc_ddl_trigger ENABLE;`) |
 | "Cannot connect" | JDBC URL, network, `pg_hba.conf`; **Test connection** shows the driver error |
-| Port 8765 is busy | `java -jar VodianoyBase-1.10.4.jar --server.port=9000` |
+| Port 8765 is busy | `java -jar VodianoyBase-1.10.5.jar --server.port=9000` |
 | The UI must be opened from another machine | `--server.address=0.0.0.0` (the UI has no authentication — internal networks only) |
 
 ### 5.4. Manual changes to the `_pgvc` schema

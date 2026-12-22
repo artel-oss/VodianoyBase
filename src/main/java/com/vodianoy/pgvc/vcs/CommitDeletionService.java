@@ -53,8 +53,8 @@ public class CommitDeletionService {
         }
         Map<String, List<String>> children = new HashMap<>();
         for (GlobalGraph.Commit c : byHash.values()) {
-            if (c.parentHash() != null) {
-                children.computeIfAbsent(c.parentHash(), k -> new ArrayList<>()).add(c.hash());
+            for (String parent : graphParents(c)) {
+                children.computeIfAbsent(parent, k -> new ArrayList<>()).add(c.hash());
             }
         }
 
@@ -63,10 +63,23 @@ public class CommitDeletionService {
         Set<String> anyLive = new HashSet<>();
         for (GlobalGraph.EnvironmentHead env : graph.environments()) {
             Set<String> ancestors = new HashSet<>();
-            String current = env.head();
-            while (current != null && ancestors.add(current)) {
+            Deque<String> pending = new ArrayDeque<>();
+            if (env.head() != null) {
+                pending.push(env.head());
+            }
+            while (!pending.isEmpty()) {
+                String current = pending.pop();
+                if (!ancestors.add(current)) {
+                    continue;
+                }
                 GlobalGraph.Commit c = byHash.get(current);
-                current = c == null ? null : c.parentHash();
+                if (c != null) {
+                    for (String parent : graphParents(c)) {
+                        if (!ancestors.contains(parent)) {
+                            pending.push(parent);
+                        }
+                    }
+                }
             }
             live.put(env.name(), ancestors);
             anyLive.addAll(ancestors);
@@ -137,5 +150,16 @@ public class CommitDeletionService {
 
     private static String shortHash(String hash) {
         return hash == null ? "<none>" : hash.substring(0, Math.min(10, hash.length()));
+    }
+
+    private static List<String> graphParents(GlobalGraph.Commit commit) {
+        List<String> parents = new ArrayList<>(2);
+        if (commit.parentHash() != null) {
+            parents.add(commit.parentHash());
+        }
+        if (commit.secondParentHash() != null && !parents.contains(commit.secondParentHash())) {
+            parents.add(commit.secondParentHash());
+        }
+        return parents;
     }
 }

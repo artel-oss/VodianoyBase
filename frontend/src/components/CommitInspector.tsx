@@ -127,6 +127,12 @@ export function CommitInspector(p: Props) {
           </dd>
           <dt className="text-gray-500">{t('commit.parent')}</dt>
           <dd className="font-mono text-gray-400">{shortHash(p.commit.parentHash, 12)}</dd>
+          {p.commit.secondParentHash && (
+            <>
+              <dt className="text-gray-500">{t('commit.mergeParent')}</dt>
+              <dd className="font-mono text-gray-400">{shortHash(p.commit.secondParentHash, 12)}</dd>
+            </>
+          )}
           <dt className="text-gray-500">{t('commit.author')}</dt>
           <dd>{p.commit.author}</dd>
           <dt className="text-gray-500">{t('commit.date')}</dt>

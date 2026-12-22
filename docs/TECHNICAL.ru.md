@@ -29,14 +29,14 @@
 
 ```json
 {
-  "activeWorkspaceId": "scada",
+  "activeWorkspaceId": "main",
   "workspaces": [
-    { "id": "scada", "name": "SCADA", "activeEnvironmentId": "dev" },
+    { "id": "main", "name": "MAIN", "activeEnvironmentId": "dev" },
     { "id": "billing", "name": "Billing", "activeEnvironmentId": "prod" }
   ],
   "activeEnvironmentId": "dev",
   "environments": [
-    { "id": "dev", "workspaceId": "scada", "name": "Dev", "jdbcUrl": "jdbc:postgresql://localhost:5432/app",
+    { "id": "dev", "workspaceId": "main", "name": "Dev", "jdbcUrl": "jdbc:postgresql://localhost:5432/app",
       "username": "postgres", "password": "...", "schemaName": "public", "colorBadge": "#22c55e" },
     { "id": "prod", "workspaceId": "billing", "name": "Prod", "jdbcUrl": "jdbc:postgresql://localhost:5432/app",
       "username": "postgres", "password": "...", "schemaName": "public", "colorBadge": "#3b82f6" }
@@ -61,11 +61,11 @@
 | Метод | Путь | Что делает |
 |---|---|---|
 | GET | `/api/workspaces` | список workspace-вкладок: `id`, `name`, `active`, `environmentCount`, `activeEnvironmentId` |
-| POST | `/api/workspaces` | создать workspace (`{"name":"SCADA"}`) и открыть его пустую вкладку |
+| POST | `/api/workspaces` | создать workspace (`{"name":"MAIN"}`) и открыть его пустую вкладку |
 | PUT | `/api/workspaces/{id}` | переименовать workspace (`{"name":"..."}`); история и окружения не меняются |
 | DELETE | `/api/workspaces/{id}` | удалить пустой workspace; последний или непустой — 409 |
 | GET | `/api/workspaces/active` | активный workspace (204, если его нет) |
-| PUT | `/api/workspaces/active` | переключить вкладку: `{"workspaceId":"scada"}`; вернёт запомненное активное окружение |
+| PUT | `/api/workspaces/active` | переключить вкладку: `{"workspaceId":"main"}`; вернёт запомненное активное окружение |
 | GET | `/api/environments` | список окружений всех workspace (без паролей, с `workspaceId`) |
 | GET | `/api/environments/{id}` | одно окружение |
 | POST | `/api/environments` | добавить |
@@ -95,7 +95,7 @@
 | POST | `/api/environments/{id}/vc/soft-reset` | перенести HEAD на коммит без SQL (`targetHash`, `expectedHead`) |
 | GET | `/api/vc/graph` | граф коммитов окружений **активного workspace** и `HEAD` каждого (бейджи) |
 | GET | `/api/vc/compare?source=dev&target=prod` | сравнение историй и схем двух окружений одного workspace |
-| POST | `/api/vc/link` | привязка (baseline): `sourceEnvironmentId`, `targetEnvironmentId`, `commitHash`, `allowSchemaDifferences`, `keepTargetCommits` |
+| POST | `/api/vc/link` | привязка/merge (baseline): `sourceEnvironmentId`, `targetEnvironmentId`, `commitHash`, `allowSchemaDifferences`, `keepTargetCommits` (только fast-forward cleanup); при разошедшейся истории цели создаёт merge-коммит |
 | POST | `/api/vc/push` | онлайн-накат: `sourceEnvironmentId`, `targetEnvironmentId`, `targetCommitHash`, `allowDirty`, `skipVerification` |
 | GET | `/api/migrations/export?source=dev[&from=..][&to=..]` | скачать офлайн `.sql`-бандл (`Content-Disposition: attachment`) |
 | GET | `/api/migrations/preview?source=dev[&from=..][&to=..]` | тот же бандл в JSON (коммиты, имя файла, SQL) |
@@ -136,6 +136,7 @@ curl -X POST localhost:8765/api/environments/dev/pgvc/initialize
 нужен `SUPERUSER`):
 
 - таблицы `_pgvc.commits`, `_pgvc.refs`, `_pgvc.ddl_audit_log`;
+- у `_pgvc.commits` есть `parent_hash` и `second_parent_hash` (второй родитель merge-коммита, NULL у обычных);
 - функции `_pgvc.fn_log_ddl_end()` и `_pgvc.fn_log_sql_drop()`;
 - `EVENT TRIGGER pgvc_ddl_trigger ON ddl_command_end` и `EVENT TRIGGER pgvc_drop_trigger ON sql_drop`.
 
@@ -277,14 +278,19 @@ tablespace базы по умолчанию) читаются теми же за
 - `compareEnvironments` для несвязанных историй (`DIVERGED`, или у цели нет истории, но схема уже есть) ищет
   самый новый коммит источника, снимок которого совпадает с живой схемой цели (`matchingCommit`).
 - Привязка в одной транзакции цели: при необходимости устанавливает `_pgvc`; проверяет, что живая схема цели совпадает
-  со снимком выбранного коммита; записывает в цель коммиты источника до него (с теми же хешами); ставит `HEAD` на
-  этот коммит; удаляет прежние собственные коммиты цели (можно оставить — `keepTargetCommits`); очищает лог DDL.
-  **SQL миграций не выполняется.** Если схемы расходятся — ничего не меняется, в ответе список различий
-  (принять их осознанно можно флагом `allowSchemaDifferences`, тогда они останутся незакоммиченными изменениями цели).
-- После привязки цель просто «отстаёт» от источника, и более новые коммиты докатываются обычным push.
+  со снимком выбранного коммита; записывает в цель коммиты источника до него (с теми же хешами). Если у цели уже была
+  своя история и она разошлась с выбранным коммитом, создаётся **merge-коммит** (первый родитель — прежний HEAD
+  цели, второй — выбранный коммит источника, снимок — выбранного коммита); прежние коммиты цели сохраняются. Если
+  истории ещё не было или её HEAD — предок выбранного коммита, `HEAD` просто ставится на выбранный коммит, а лишние
+  коммиты fast-forward цели можно удалить (`keepTargetCommits=false`). Лог DDL очищается. **SQL миграций не
+  выполняется.** Если схемы расходятся — без `allowSchemaDifferences` ничего не меняется; с флагом различия остаются
+  незакоммиченными изменениями цели.
+- После baseline-привязки без собственной истории цель «отстаёт» и докатывается обычным push. После merge-привязки
+  обе линии сохранены; новые коммиты источника вливаются следующей привязкой (ещё одним merge-коммитом).
 
-В UI: **Sync / Push to Env** → при несвязанных историях появляется панель **Link … to the history of …** с найденным
-коммитом и кнопкой **Link to …**; после привязки окно сразу показывает коммиты для push.
+В UI: **Sync / Push to Env** → при несвязанных историях появляется панель слияния: при собственной истории цели —
+**Merge … history into …** с кнопкой **Merge … into …**, иначе прежняя **Link … to the history of …**. После слияния
+окно перечитывает сравнение и показывает итог.
 
 ## Функции, триггеры, ENUM, расширения, комментарии, права; правила игнорирования; матрица N баз (Шаг 11)
 
@@ -353,6 +359,47 @@ view, последовательности (и последовательнос�
 `upSql` ячейки приводит объект в этой базе к состоянию эталона. Окно «🌐 Матрица N баз»: выбор окружений,
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
+
+## Изменения v1.10.5
+
+**Привязка разошедшихся веток создаёт настоящий merge-коммит; реальные имена из примеров удалены.**
+
+- `_pgvc.commits.second_parent_hash VARCHAR(64) NULL REFERENCES _pgvc.commits(hash)` добавлена в `pgvc-install.sql`;
+  идемпотентный `DO`-блок обновляет старые установки. `CommitRecord`, `CommitNode`, `GlobalGraph.Commit`,
+  `CommitDetails` и TS-типы получили `secondParentHash`. `CommitHasher.hashMerge` считает SHA-256 версии
+  `pgvc-commit-v2` с двумя родителями; обычные коммиты по-прежнему используют старый v1-хеш.
+  `PgVcStorageService` читает колонку с fallback `NULL::text AS second_parent_hash` на старых базах, а перед вставкой
+  merge-коммита добавляет колонку (`SECOND_PARENT_DDL`) либо сообщает `pgvc.secondParentUpgrade`.
+- `CommitHistory`: `ancestors` обходит оба родителя (DFS, первая ветка первой); `range(from..to)` — это множество
+  достижимых из `to`, но не из `from`, упорядоченное топологически (Kahn, родители раньше детей). Линейная история
+  даёт прежний порядок; `history.notAncestor` сохраняется. `CommitDeletionService` строит children/live-ancestry по
+  обоим родителям; `BRANCH`-режим идёт по первому родителю.
+- `linkEnvironmentToHistory`: если у цели `previousHead != null` и он не входит в историю выбранного коммита источника
+  (`DIVERGED`), в одной транзакции цели импортируются коммиты источника до выбранного, затем создаётся merge-коммит:
+  `parent_hash = previousHead`, `second_parent_hash = выбранный коммит`, снимок = снимок выбранного коммита,
+  `up_sql/down_sql` = `diffAcrossEnvironments` от первого родителя к merge-снимку, автор — пользователь цели,
+  сообщение `Merge <source> into <target>`, описание с короткими хешами. SQL не выполняется, прежние коммиты цели и
+  импортированные коммиты источника остаются в `_pgvc.commits`; `discardedCommits=0`. Различия живой схемы цели с
+  выбранным коммитом по-прежнему возвращаются как `acceptedDifferences` и остаются незакоммиченными. Если у цели нет
+  истории или её HEAD — предок выбранного коммита, поведение baseline/fast-forward прежнее.
+  `LinkResult.mergeCommit` возвращает созданный merge-коммит; `keepTargetCommits` теперь влияет только на fast-forward
+  cleanup. `getCommitChanges`, `amendHead` и `generatedSql` для merge-коммитов используют кросс-окруженческий diff по
+  именам (снимки двух баз несопоставимы по OID).
+- UI: `graphLayout.ts` считает порядок и lane для обоих родителей, `CommitGraph` рисует оба ребра, `ancestorsOf`
+  обходит DAG; `CommitInspector` показывает второго родителя (merge). В `SyncModal` при собственной истории цели
+  панель и кнопка говорят о слиянии (`link.mergeTitle/introMerge/mergeButton/doneMerge`), чекбокс `keepOwn` удалён;
+  тост использует `LinkResult.mergeCommit`.
+- **Обезличивание:** из README, руководств, встроенной справки, TECHNICAL, release notes, тестов, скриптов и фикстур
+  удалены реальные имена схем/таблиц/последовательностей/индексов; примеры переведены на нейтральные `main`, `test`,
+  `items`, `item`, `sample`, `sample_units`, `items_status_idx`, `1test` и т. п. Совпадения по старым именам в репозитории
+  отсутствуют; тесты и release notes обновлены согласованно. Это касается только текстов и фикстур репозитория,
+  пользовательские данные в `pgvc-environments.json` не переименовываются.
+
+Проверено: полный набор Java (259, 0 падений, 1 пропущен) на PG17; `LinkEnvironmentIntegrationTest` (5) проверяет
+merge-коммит, обоих родителей, сохранение обеих линий, `getCommit(secondParentHash)`, accepted differences;
+`tsc --noEmit`, production-сборка и Edge-сценарий на двух реальных базах: `Link` из разошедшейся истории создал
+`Merge Source into Target` с `parentHash = HEAD Target` и `secondParentHash = HEAD Source`, тост сообщил о
+merge-коммите, граф показал новый коммит с обеими линиями, инспектор — двух родителей.
 
 ## Изменения v1.10.4
 
@@ -799,7 +846,7 @@ UI-сценарий `01b-wide-no-hscroll` разворачивает окно д
 
 **Партиции в группе родительской таблицы.** ChangeItem партиции теперь получает `relatedTable` — родительскую
 таблицу (из `parentTable` снимка; при переносе указывается целевая таблица). Интерфейс группирует партицию по этой
-связи, поэтому `using_calculated_value_2023_01` и остальные партиции попадают в группу `using_calculated_value`,
+связи, поэтому `sample_2023_01` и остальные партиции попадают в группу `sample`,
 даже если их изменение — только `ALTER TABLE ... SET SCHEMA` и в SQL нет `PARTITION OF` / `ATTACH`. Если связи нет,
 остаётся прежний разбор SQL.
 
@@ -815,7 +862,7 @@ UI-сценарий `01b-wide-no-hscroll` разворачивает окно д
 **Sequence в группе своей таблицы.** У sequence-изменения появилось поле `relatedTable` — таблица-владелец
 (`OWNED BY`) или таблица, чей столбец в `DEFAULT` ссылается на неё через `nextval(...)`. Ссылка строится по обоим
 снимкам и при переносе таблицы указывает на её целевую версию. Интерфейс группирует sequence по этой таблице, даже
-если имя sequence не содержит имя таблицы: `counter_type_id_seq` попадает в группу `counter_types`. Это только
+если имя sequence не содержит имя таблицы: `items_id_seq` попадает в группу `items`. Это только
 представление списка, SQL не меняется.
 
 ## Исправления v1.9.6
@@ -824,7 +871,7 @@ UI-сценарий `01b-wide-no-hscroll` разворачивает окно д
 зависимые метаданные; diff больше не показывает их отдельными изменениями и не генерирует для них DDL:
 
 - внешний ключ другой таблицы, определение которого изменилось только схемой referenced-таблицы
-  (`REFERENCES scada.t` → `REFERENCES mdc.t`), не считается изменением: `DROP CONSTRAINT` / `ADD CONSTRAINT` не
+  (`REFERENCES main.t` → `REFERENCES test.t`), не считается изменением: `DROP CONSTRAINT` / `ADD CONSTRAINT` не
   выдаются, риск-бейдж не появляется. Сравниваются колонки, ссылочные колонки, `DEFERRABLE` / `NOT VALID` и
   определение после нормализации имени target;
 - `DEFAULT` колонки, изменившийся только схемой/именем sequence в `nextval(...)` (перенос или переименование
@@ -836,7 +883,7 @@ UI-сценарий `01b-wide-no-hscroll` разворачивает окно д
 
 **Группировка изменений.** Разбор квалифицированных имён в интерфейсе (`frontend/src/lib/changeGroups.ts`) теперь
 идёт по точкам с учётом кавычек, а не поиском идентификатора внутри строки. Имя таблицы, начинающееся с цифры, больше
-не обрезается: заголовок группы для `integration.1c_integration` — `1c_integration`, а не `c_integration`. Для
+не обрезается: заголовок группы для `integration.1test` — `1test`, а не `c_integration`. Для
 сырых имён объектов из API сохраняется регистр; SQL-ссылки без кавычек по-прежнему приводятся к нижнему регистру.
 
 ## Исправления v1.9.4

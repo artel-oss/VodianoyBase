@@ -86,8 +86,8 @@ public class CommitRenameService {
                 }
             });
         }
-        CommitNode updated = new CommitNode(first.getHash(), first.getParentHash(), first.getAuthor(), message,
-                description, first.getCreatedAt());
+        CommitNode updated = new CommitNode(first.getHash(), first.getParentHash(), first.getSecondParentHash(),
+                first.getAuthor(), message, description, first.getCreatedAt());
         log.info("Renamed commit {} in {} environment(s): \"{}\"", shortHash(commitHash), targets.size(), message);
         return new RenameCommitResult(updated, targets);
     }

@@ -16,8 +16,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * v1.9.1: {@code CREATE TABLE mdc.mnemo_schemes (LIKE scada.mnemo_schemes INCLUDING ALL)} leaves the copy with
- * {@code DEFAULT nextval('scada.mnemo_schemes_id_seq')}: the working tree warns and offers a quick fix.
+ * v1.9.1: {@code CREATE TABLE test.items (LIKE main.items INCLUDING ALL)} leaves the copy with
+ * {@code DEFAULT nextval('main.items_id_seq')}: the working tree warns and offers a quick fix.
  */
 class CrossSchemaSequenceCheckTest {
 
@@ -46,59 +46,59 @@ class CrossSchemaSequenceCheckTest {
         tables.forEach(x -> t.put(x.getQualifiedName(), x));
         Map<String, SequenceModel> s = new LinkedHashMap<>();
         sequences.forEach(x -> s.put(x.getQualifiedName(), x));
-        return DatabaseSnapshot.builder().sourceDatabaseId("sys:1@dev").serverVersion(160000).schemas(List.of("scada", "mdc"))
+        return DatabaseSnapshot.builder().sourceDatabaseId("sys:1@dev").serverVersion(160000).schemas(List.of("main", "test"))
                 .tables(t).sequences(s).build();
     }
 
-    private static final TableModel SCADA = table(10, "scada", "mnemo_schemes", "nextval('scada.mnemo_schemes_id_seq'::regclass)");
-    private static final SequenceModel SCADA_SEQ = sequence(11, "scada", "mnemo_schemes_id_seq", "scada.mnemo_schemes");
+    private static final TableModel MAIN = table(10, "main", "items", "nextval('main.items_id_seq'::regclass)");
+    private static final SequenceModel MAIN_SEQ = sequence(11, "main", "items_id_seq", "main.items");
 
     @Test
     void aCopyByCreateTableLikeIsReportedWithAQuickFix() {
-        TableModel copy = table(20, "mdc", "mnemo_schemes", "nextval('scada.mnemo_schemes_id_seq'::regclass)");
-        DatabaseSnapshot head = snapshot(List.of(SCADA), List.of(SCADA_SEQ));
-        DatabaseSnapshot live = snapshot(List.of(SCADA, copy), List.of(SCADA_SEQ));
+        TableModel copy = table(20, "test", "items", "nextval('main.items_id_seq'::regclass)");
+        DatabaseSnapshot head = snapshot(List.of(MAIN), List.of(MAIN_SEQ));
+        DatabaseSnapshot live = snapshot(List.of(MAIN, copy), List.of(MAIN_SEQ));
 
         SchemaDiffResult r = engine.diff(head, live);
         CrossSchemaSequenceCheck.apply(r, live);
 
-        ChangeItem added = r.getChanges().stream().filter(c -> c.getObjectName().equals("mdc.mnemo_schemes")).findFirst().orElseThrow();
+        ChangeItem added = r.getChanges().stream().filter(c -> c.getObjectName().equals("test.items")).findFirst().orElseThrow();
         assertThat(added.getWarnings()).anySatisfy(w -> assertThat(w)
-                .startsWith("⚠️ Column id of mdc.mnemo_schemes uses the sequence of another schema (scada.mnemo_schemes_id_seq),"
+                .startsWith("⚠️ Column id of test.items uses the sequence of another schema (main.items_id_seq),"
                         + " possibly copied by CREATE TABLE LIKE!")
-                .contains("scada.mnemo_schemes_id_seq belongs to scada.mnemo_schemes"));
+                .contains("main.items_id_seq belongs to main.items"));
         assertThat(added.getQuickFixes()).singleElement().satisfies(f -> {
             assertThat(f.kind()).isEqualTo(CrossSchemaSequenceCheck.KIND);
-            assertThat(f.objectName()).isEqualTo("mdc.mnemo_schemes.id");
-            assertThat(f.sql()).isEqualTo("CREATE SEQUENCE IF NOT EXISTS mdc.mnemo_schemes_id_seq AS integer;\n"
-                    + "ALTER SEQUENCE mdc.mnemo_schemes_id_seq OWNED BY mdc.mnemo_schemes.id;\n"
-                    + "SELECT pg_catalog.setval('mdc.mnemo_schemes_id_seq'::regclass, COALESCE((SELECT max(id) FROM mdc.mnemo_schemes), 0) + 1, false);\n"
-                    + "ALTER TABLE mdc.mnemo_schemes ALTER COLUMN id SET DEFAULT nextval('mdc.mnemo_schemes_id_seq'::regclass);");
+            assertThat(f.objectName()).isEqualTo("test.items.id");
+            assertThat(f.sql()).isEqualTo("CREATE SEQUENCE IF NOT EXISTS test.items_id_seq AS integer;\n"
+                    + "ALTER SEQUENCE test.items_id_seq OWNED BY test.items.id;\n"
+                    + "SELECT pg_catalog.setval('test.items_id_seq'::regclass, COALESCE((SELECT max(id) FROM test.items), 0) + 1, false);\n"
+                    + "ALTER TABLE test.items ALTER COLUMN id SET DEFAULT nextval('test.items_id_seq'::regclass);");
         });
-        assertThat(r.getWarnings()).anySatisfy(w -> assertThat(w).contains("mdc.mnemo_schemes"));
-        // the table of scada itself is fine
+        assertThat(r.getWarnings()).anySatisfy(w -> assertThat(w).contains("test.items"));
+        // the table of main itself is fine
         assertThat(CrossSchemaSequenceCheck.quickFixes(live)).hasSize(1);
     }
 
     @Test
     void anOwnSequenceOfTheSameNameIsUsedByTheFix() {
-        TableModel copy = table(20, "mdc", "mnemo_schemes", "nextval('scada.mnemo_schemes_id_seq'::regclass)");
-        SequenceModel own = sequence(21, "mdc", "mnemo_schemes_id_seq", "mdc.mnemo_schemes");
-        DatabaseSnapshot live = snapshot(List.of(SCADA, copy), List.of(SCADA_SEQ, own));
+        TableModel copy = table(20, "test", "items", "nextval('main.items_id_seq'::regclass)");
+        SequenceModel own = sequence(21, "test", "items_id_seq", "test.items");
+        DatabaseSnapshot live = snapshot(List.of(MAIN, copy), List.of(MAIN_SEQ, own));
 
         List<QuickFix> fixes = CrossSchemaSequenceCheck.quickFixes(live);
 
         assertThat(fixes).singleElement().satisfies(f -> {
-            assertThat(f.message()).contains("Schema mdc has its own sequence mdc.mnemo_schemes_id_seq");
+            assertThat(f.message()).contains("Schema test has its own sequence test.items_id_seq");
             assertThat(f.sql()).doesNotContain("CREATE SEQUENCE").doesNotContain("OWNED BY")
-                    .endsWith("ALTER TABLE mdc.mnemo_schemes ALTER COLUMN id SET DEFAULT nextval('mdc.mnemo_schemes_id_seq'::regclass);");
+                    .endsWith("ALTER TABLE test.items ALTER COLUMN id SET DEFAULT nextval('test.items_id_seq'::regclass);");
         });
     }
 
     @Test
     void aDroppedSourceSequenceIsReportedOnTheTableEvenWithoutAChangeOfIt() {
-        TableModel copy = table(20, "mdc", "mnemo_schemes", "nextval('scada.mnemo_schemes_id_seq'::regclass)");
-        DatabaseSnapshot head = snapshot(List.of(copy), List.of(SCADA_SEQ));
+        TableModel copy = table(20, "test", "items", "nextval('main.items_id_seq'::regclass)");
+        DatabaseSnapshot head = snapshot(List.of(copy), List.of(MAIN_SEQ));
         DatabaseSnapshot live = snapshot(List.of(copy), List.of());
 
         SchemaDiffResult r = engine.diff(head, live);
@@ -107,7 +107,7 @@ class CrossSchemaSequenceCheckTest {
         // the only change is the dropped sequence: the fix goes there
         ChangeItem dropped = r.getChanges().stream().filter(c -> c.getObjectType() == ObjectType.SEQUENCE).findFirst().orElseThrow();
         assertThat(dropped.getQuickFixes()).singleElement()
-                .satisfies(f -> assertThat(f.message()).contains("Sequence scada.mnemo_schemes_id_seq no longer exists"));
+                .satisfies(f -> assertThat(f.message()).contains("Sequence main.items_id_seq no longer exists"));
 
         // nothing changed at all: a diff-level fix
         SchemaDiffResult clean = engine.diff(live, live);
@@ -118,13 +118,13 @@ class CrossSchemaSequenceCheckTest {
     @Test
     void aSharedGeneratorAndOwnSchemaDefaultsAreNotReported() {
         // a global id generator in a schema of its own, owned by nobody
-        TableModel a = table(30, "mdc", "events", "nextval('ids.global_seq'::regclass)");
+        TableModel a = table(30, "test", "events", "nextval('ids.global_seq'::regclass)");
         SequenceModel global = sequence(31, "ids", "global_seq", null);
         // the default of the table's own schema, unqualified public sequence of a public table
-        TableModel b = table(32, "scada", "alarms", "nextval('scada.alarms_id_seq'::regclass)");
+        TableModel b = table(32, "main", "alarms", "nextval('main.alarms_id_seq'::regclass)");
         TableModel c = table(33, "public", "logs", "nextval('logs_id_seq'::regclass)");
         DatabaseSnapshot live = snapshot(List.of(a, b, c), List.of(global,
-                sequence(34, "scada", "alarms_id_seq", "scada.alarms"), sequence(35, "public", "logs_id_seq", "public.logs")));
+                sequence(34, "main", "alarms_id_seq", "main.alarms"), sequence(35, "public", "logs_id_seq", "public.logs")));
 
         assertThat(CrossSchemaSequenceCheck.quickFixes(live)).isEmpty();
     }
@@ -132,13 +132,13 @@ class CrossSchemaSequenceCheckTest {
     @Test
     void quotedNamesAndRussianTexts() {
         LocaleContextHolder.setLocale(Locale.forLanguageTag("ru"));
-        assertThat(CrossSchemaSequenceCheck.parseName("\"Scada\".\"Mnemo \"\"x\"\" seq\"")).containsExactly("Scada", "Mnemo \"x\" seq");
-        assertThat(CrossSchemaSequenceCheck.parseName("Scada.Seq")).containsExactly("scada", "seq");
+        assertThat(CrossSchemaSequenceCheck.parseName("\"Main\".\"item \"\"x\"\" seq\"")).containsExactly("Main", "item \"x\" seq");
+        assertThat(CrossSchemaSequenceCheck.parseName("Main.Seq")).containsExactly("main", "seq");
 
-        TableModel copy = table(20, "mdc", "mnemo_schemes", "nextval('scada.mnemo_schemes_id_seq'::regclass)");
-        List<QuickFix> fixes = CrossSchemaSequenceCheck.quickFixes(snapshot(List.of(SCADA, copy), List.of(SCADA_SEQ)));
+        TableModel copy = table(20, "test", "items", "nextval('main.items_id_seq'::regclass)");
+        List<QuickFix> fixes = CrossSchemaSequenceCheck.quickFixes(snapshot(List.of(MAIN, copy), List.of(MAIN_SEQ)));
         assertThat(fixes).singleElement().satisfies(f -> assertThat(f.message()).startsWith(
-                "⚠️ Колонка id таблицы mdc.mnemo_schemes ссылается на последовательность из другой схемы"
-                        + " (scada.mnemo_schemes_id_seq), возможно после CREATE TABLE LIKE!"));
+                "⚠️ Колонка id таблицы test.items ссылается на последовательность из другой схемы"
+                        + " (main.items_id_seq), возможно после CREATE TABLE LIKE!"));
     }
 }

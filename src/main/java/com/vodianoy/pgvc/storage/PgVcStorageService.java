@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,8 +35,8 @@ public class PgVcStorageService {
     static final String INSTALL_SCRIPT = readResource("db/pgvc-install.sql");
 
     private static final RowMapper<CommitNode> COMMIT_NODE = (rs, n) -> new CommitNode(
-            rs.getString("hash"), rs.getString("parent_hash"), rs.getString("author"), rs.getString("message"),
-            rs.getString("description"),
+            rs.getString("hash"), rs.getString("parent_hash"), rs.getString("second_parent_hash"),
+            rs.getString("author"), rs.getString("message"), rs.getString("description"),
             rs.getObject("created_at", OffsetDateTime.class));
 
     private static final RowMapper<AuditLogEntry> AUDIT_ENTRY = (rs, n) -> new AuditLogEntry(
@@ -55,8 +56,22 @@ public class PgVcStorageService {
             END
             $pgvc_upgrade$""";
 
+    /** Upgrade of installations older than v1.10.5: the second parent of merge commits. */
+    static final String SECOND_PARENT_DDL = """
+            DO $pgvc_upgrade_merge$
+            BEGIN
+                ALTER TABLE _pgvc.commits ADD COLUMN IF NOT EXISTS second_parent_hash VARCHAR(64) NULL
+                    REFERENCES _pgvc.commits (hash);
+            EXCEPTION WHEN insufficient_privilege THEN
+                RAISE NOTICE 'pgvc: column _pgvc.commits.second_parent_hash not added: %', SQLERRM;
+            END
+            $pgvc_upgrade_merge$""";
+
     /** Databases (environment + JDBC URL) whose _pgvc.commits has the description column. */
     private final Set<String> withDescription = ConcurrentHashMap.newKeySet();
+
+    /** Databases (environment + JDBC URL) whose _pgvc.commits has the second_parent_hash column. */
+    private final Set<String> withSecondParent = ConcurrentHashMap.newKeySet();
 
     /**
      * Creates schema _pgvc with its tables, the PL/pgSQL functions {@code _pgvc.fn_log_ddl_end()} /
@@ -118,7 +133,8 @@ public class PgVcStorageService {
     /** All commits (newest first) and the current HEAD. */
     public CommitGraph getCommitGraph(String envId) {
         JdbcTemplate jdbc = requireInitialized(envId);
-        List<CommitNode> commits = jdbc.query("SELECT hash, parent_hash, author, message, "
+        List<CommitNode> commits = jdbc.query("SELECT hash, parent_hash, " + secondParentColumn(envId, jdbc)
+                + ", author, message, "
                 + descriptionColumn(envId, jdbc) + ", created_at FROM _pgvc.commits ORDER BY created_at DESC, hash",
                 COMMIT_NODE);
         return new CommitGraph(envId, readHead(jdbc).orElse(null), commits);
@@ -160,6 +176,7 @@ public class PgVcStorageService {
     private static final RowMapper<CommitRecord> COMMIT_RECORD = (rs, n) -> CommitRecord.builder()
             .hash(rs.getString("hash"))
             .parentHash(rs.getString("parent_hash"))
+            .secondParentHash(rs.getString("second_parent_hash"))
             .author(rs.getString("author"))
             .message(rs.getString("message"))
             .description(rs.getString("description"))
@@ -180,7 +197,8 @@ public class PgVcStorageService {
 
     public Optional<CommitRecord> findCommit(String envId, String hash) {
         JdbcTemplate jdbc = requireInitialized(envId);
-        List<CommitRecord> rows = jdbc.query("SELECT hash, parent_hash, author, message, " + descriptionColumn(envId, jdbc)
+        List<CommitRecord> rows = jdbc.query("SELECT hash, parent_hash, " + secondParentColumn(envId, jdbc)
+                + ", author, message, " + descriptionColumn(envId, jdbc)
                 + ", created_at, up_sql, down_sql, schema_snapshot::text AS schema_snapshot,"
                 + " ddl_log_history::text AS ddl_log_history FROM _pgvc.commits WHERE hash = ?", COMMIT_RECORD, hash);
         return rows.stream().findFirst();
@@ -199,24 +217,40 @@ public class PgVcStorageService {
     public boolean insertCommit(String envId, CommitRecord c) {
         JdbcTemplate jdbc = requireInitialized(envId);
         boolean described = c.getDescription() != null && !c.getDescription().isBlank();
+        boolean merged = c.getSecondParentHash() != null && !c.getSecondParentHash().isBlank();
         if (described && !hasDescription(envId, jdbc)) {
             jdbc.execute(DESCRIPTION_DDL);
             if (!hasDescription(envId, jdbc)) {
                 throw ApiException.conflict("pgvc.descriptionUpgrade", envId);
             }
         }
-        if (described) {
-            return jdbc.update("INSERT INTO _pgvc.commits (hash, parent_hash, author, message, description, created_at,"
-                            + " up_sql, down_sql, schema_snapshot, ddl_log_history)"
-                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb) ON CONFLICT (hash) DO NOTHING",
-                    c.getHash(), c.getParentHash(), c.getAuthor(), c.getMessage(), c.getDescription(), c.getCreatedAt(),
-                    c.getUpSql(), c.getDownSql(), c.getSchemaSnapshotJson(), c.getDdlLogHistoryJson()) == 1;
+        if (merged && !hasSecondParent(envId, jdbc)) {
+            jdbc.execute(SECOND_PARENT_DDL);
+            if (!hasSecondParent(envId, jdbc)) {
+                throw ApiException.conflict("pgvc.secondParentUpgrade", envId);
+            }
         }
-        return jdbc.update("INSERT INTO _pgvc.commits (hash, parent_hash, author, message, created_at,"
-                        + " up_sql, down_sql, schema_snapshot, ddl_log_history)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb) ON CONFLICT (hash) DO NOTHING",
-                c.getHash(), c.getParentHash(), c.getAuthor(), c.getMessage(), c.getCreatedAt(), c.getUpSql(),
-                c.getDownSql(), c.getSchemaSnapshotJson(), c.getDdlLogHistoryJson()) == 1;
+        List<String> columns = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+        List<Object> params = new ArrayList<>();
+        columns.add("hash"); values.add("?"); params.add(c.getHash());
+        columns.add("parent_hash"); values.add("?"); params.add(c.getParentHash());
+        if (merged) {
+            columns.add("second_parent_hash"); values.add("?"); params.add(c.getSecondParentHash());
+        }
+        columns.add("author"); values.add("?"); params.add(c.getAuthor());
+        columns.add("message"); values.add("?"); params.add(c.getMessage());
+        if (described) {
+            columns.add("description"); values.add("?"); params.add(c.getDescription());
+        }
+        columns.add("created_at"); values.add("?"); params.add(c.getCreatedAt());
+        columns.add("up_sql"); values.add("?"); params.add(c.getUpSql());
+        columns.add("down_sql"); values.add("?"); params.add(c.getDownSql());
+        columns.add("schema_snapshot"); values.add("?::jsonb"); params.add(c.getSchemaSnapshotJson());
+        columns.add("ddl_log_history"); values.add("?::jsonb"); params.add(c.getDdlLogHistoryJson());
+        String sql = "INSERT INTO _pgvc.commits (" + String.join(", ", columns) + ") VALUES ("
+                + String.join(", ", values) + ") ON CONFLICT (hash) DO NOTHING";
+        return jdbc.update(sql, params.toArray()) == 1;
     }
 
     /**
@@ -254,6 +288,27 @@ public class PgVcStorageService {
             return true;
         }
         return false;
+    }
+
+    /** {@code _pgvc.commits} has the second parent column of merge commits (v1.10.5+; cached per database). */
+    private boolean hasSecondParent(String envId, JdbcTemplate jdbc) {
+        String key = envId + "|" + environments.getEnvironment(envId).getJdbcUrl();
+        if (withSecondParent.contains(key)) {
+            return true;
+        }
+        Boolean has = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute"
+                + " WHERE attrelid = to_regclass('_pgvc.commits') AND attname = 'second_parent_hash' AND NOT attisdropped)",
+                Boolean.class);
+        if (Boolean.TRUE.equals(has)) {
+            withSecondParent.add(key);
+            return true;
+        }
+        return false;
+    }
+
+    /** {@code second_parent_hash}, or NULL on installations older than v1.10.5. */
+    private String secondParentColumn(String envId, JdbcTemplate jdbc) {
+        return hasSecondParent(envId, jdbc) ? "second_parent_hash" : "NULL::text AS second_parent_hash";
     }
 
     /** {@code description}, or NULL on installations older than v1.9.0. */

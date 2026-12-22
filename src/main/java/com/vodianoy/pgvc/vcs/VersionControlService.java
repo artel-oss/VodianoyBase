@@ -348,15 +348,17 @@ public class VersionControlService {
             DatabaseSnapshot parentSnapshot = head.getParentHash() == null
                     ? DatabaseSnapshot.builder().build()
                     : parseSnapshot(storage.requireCommit(envId, head.getParentHash()).getSchemaSnapshotJson());
-            SchemaDiffResult amended = diffEngine.diff(parentSnapshot, staged, null, DiffMode.RECORDED);
+            SchemaDiffResult amended = head.getSecondParentHash() != null
+                    ? diffEngine.diffAcrossEnvironments(parentSnapshot, staged)
+                    : diffEngine.diff(parentSnapshot, staged, null, DiffMode.RECORDED);
             String message = isBlank(request.message()) ? head.getMessage() : request.message().strip();
             String description = request.description() == null ? head.getDescription()
                     : isBlank(request.description()) ? null : request.description().strip();
             List<AuditLogEntry> currentAudit = storage.readAuditLog(envId);
             List<AuditLogEntry> audit = new ArrayList<>(auditHistory(head));
             audit.addAll(currentAudit);
-            CommitRecord commit = newCommit(head.getParentHash(), head.getAuthor(), message, description,
-                    amended.getUpSql(), amended.getDownSql(), staged, audit);
+            CommitRecord commit = newCommit(head.getParentHash(), head.getSecondParentHash(), head.getAuthor(), message,
+                    description, amended.getUpSql(), amended.getDownSql(), staged, audit);
             storage.insertCommit(envId, commit);
             storage.setHead(envId, commit.getHash());
             int remaining = 0;
@@ -942,6 +944,8 @@ public class VersionControlService {
         String sourceEnvId = request.sourceEnvironmentId();
         String targetEnvId = request.targetEnvironmentId();
         requireDifferent(sourceEnvId, targetEnvId);
+        String sourceName = environments.getEnvironment(sourceEnvId).getName();
+        String targetName = environments.getEnvironment(targetEnvId).getName();
         String sourceHead = storage.getHead(sourceEnvId).orElseThrow(() ->
                 ApiException.badRequest("link.noCommits", sourceEnvId));
         String requested = isBlank(request.commitHash()) ? null : request.commitHash().strip();
@@ -973,18 +977,49 @@ public class VersionControlService {
             }
 
             List<CommitRecord> linked = history.range(sourceEnvId, null, commit.getHash());
+            Set<String> linkedHashes = linked.stream().map(CommitRecord::getHash)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
             for (CommitRecord c : linked) {
                 storage.insertCommit(targetEnvId, c);
             }
-            storage.setHead(targetEnvId, commit.getHash());
-            int discarded = request.keepTargetCommits() ? 0
-                    : storage.deleteCommitsExcept(targetEnvId, linked.stream().map(CommitRecord::getHash).toList());
+            String newHead;
+            int discarded = 0;
+            CommitNode mergeNode = null;
+            boolean diverged = previousHead != null && !previousHead.equals(commit.getHash())
+                    && !linkedHashes.contains(previousHead);
+            if (diverged) {
+                // A real merge commit: the current target line stays the first parent, the chosen source commit is
+                // the second parent, the merged tree is the chosen source snapshot. No migration SQL is executed.
+                DatabaseSnapshot before = parseSnapshot(storage.requireCommit(targetEnvId, previousHead)
+                        .getSchemaSnapshotJson());
+                SchemaDiffResult merged = diffEngine.diffAcrossEnvironments(before, commitSnapshot);
+                String message = "Merge " + sourceName + " into " + targetName;
+                String description = "Merged " + shortHash(commit.getHash()) + " (" + sourceName + ") into "
+                        + shortHash(previousHead) + " (" + targetName + ")";
+                CommitRecord mergeCommit = newCommit(previousHead, commit.getHash(), author(null, targetEnvId), message,
+                        description, merged.getUpSql(), merged.getDownSql(), commitSnapshot, List.of());
+                storage.insertCommit(targetEnvId, mergeCommit);
+                storage.setHead(targetEnvId, mergeCommit.getHash());
+                newHead = mergeCommit.getHash();
+                mergeNode = mergeCommit.toNode();
+                log.info("Merged {} into {} as {} (parents {} + {}, {} source commit(s) imported)", sourceEnvId,
+                        targetEnvId, shortHash(newHead), shortHash(previousHead), shortHash(commit.getHash()),
+                        linked.size());
+            } else {
+                storage.setHead(targetEnvId, commit.getHash());
+                newHead = commit.getHash();
+                if (!request.keepTargetCommits()) {
+                    discarded = storage.deleteCommitsExcept(targetEnvId, linkedHashes);
+                }
+            }
             storage.clearAuditLog(targetEnvId);
-            log.info("Linked {} to the history of {} at {} (previous HEAD {}, {} own commit(s) deleted)", targetEnvId,
-                    sourceEnvId, shortHash(commit.getHash()), shortHash(previousHead), discarded);
-            return new LinkResult(sourceEnvId, targetEnvId, previousHead, commit.getHash(),
+            if (!diverged) {
+                log.info("Linked {} to the history of {} at {} (previous HEAD {}, {} own commit(s) deleted)", targetEnvId,
+                        sourceEnvId, shortHash(newHead), shortHash(previousHead), discarded);
+            }
+            return new LinkResult(sourceEnvId, targetEnvId, previousHead, newHead,
                     linked.stream().map(CommitRecord::toNode).toList(), discarded,
-                    diff.isHasChanges() ? diff.getChanges() : List.of());
+                    diff.isHasChanges() ? diff.getChanges() : List.of(), mergeNode);
         });
     }
 
@@ -1220,8 +1255,8 @@ public class VersionControlService {
             }
             List<GlobalGraph.Commit> commits = byHash.values().stream()
                     .sorted(Comparator.comparing(CommitNode::createdAt, Comparator.nullsLast(Comparator.<OffsetDateTime>reverseOrder())))
-                    .map(c -> new GlobalGraph.Commit(c.hash(), c.parentHash(), c.author(), c.message(), c.description(), c.createdAt(),
-                            presence.getOrDefault(c.hash(), List.of())))
+                    .map(c -> new GlobalGraph.Commit(c.hash(), c.parentHash(), c.secondParentHash(), c.author(), c.message(),
+                            c.description(), c.createdAt(), presence.getOrDefault(c.hash(), List.of())))
                     .toList();
             return new GlobalGraph(commits, heads);
         } finally {
@@ -1259,13 +1294,16 @@ public class VersionControlService {
                 : storage.findCommit(envId, c.getParentHash())
                         .map(p -> parseSnapshot(p.getSchemaSnapshotJson()))
                         .orElseGet(() -> DatabaseSnapshot.builder().build());
-        return diffEngine.diff(before, parseSnapshot(c.getSchemaSnapshotJson()), null, DiffMode.RECORDED);
+        DatabaseSnapshot after = parseSnapshot(c.getSchemaSnapshotJson());
+        return c.getSecondParentHash() == null
+                ? diffEngine.diff(before, after, null, DiffMode.RECORDED)
+                : diffEngine.diffAcrossEnvironments(before, after);
     }
 
     public CommitDetails getCommit(String envId, String hash) {
         CommitRecord c = storage.requireCommit(envId, hash);
-        return new CommitDetails(c.getHash(), c.getParentHash(), c.getAuthor(), c.getMessage(), c.getDescription(),
-                c.getCreatedAt(),
+        return new CommitDetails(c.getHash(), c.getParentHash(), c.getSecondParentHash(), c.getAuthor(), c.getMessage(),
+                c.getDescription(), c.getCreatedAt(),
                 c.getUpSql(), c.getDownSql(), parseSnapshot(c.getSchemaSnapshotJson()), parseJson(c.getDdlLogHistoryJson()));
     }
 
@@ -1322,7 +1360,9 @@ public class VersionControlService {
             String actual = downDirection ? c.getDownSql() : c.getUpSql();
             boolean generated = false;
             for (DiffMode mode : List.of(DiffMode.RECORDED, DiffMode.APPLIED)) {
-                SchemaDiffResult diff = diffEngine.diff(before, after, null, mode);
+                SchemaDiffResult diff = c.getSecondParentHash() != null
+                        ? diffEngine.diffAcrossEnvironments(before, after)
+                        : diffEngine.diff(before, after, null, mode);
                 String expected = downDirection ? diff.getDownSql() : diff.getUpSql();
                 if (sameSqlStatements(actual, expected)) {
                     generated = true;
@@ -1390,12 +1430,21 @@ public class VersionControlService {
 
     private CommitRecord newCommit(String parent, String author, String message, String description, String upSql,
                                    String downSql, DatabaseSnapshot snapshot, List<AuditLogEntry> audit) {
+        return newCommit(parent, null, author, message, description, upSql, downSql, snapshot, audit);
+    }
+
+    private CommitRecord newCommit(String parent, String secondParent, String author, String message, String description,
+                                   String upSql, String downSql, DatabaseSnapshot snapshot, List<AuditLogEntry> audit) {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
         String snapshotJson = toJson(snapshot);
         String auditJson = audit.isEmpty() ? null : toJson(audit);
         String text = isBlank(description) ? null : description.strip();
-        String hash = CommitHasher.hash(parent, author, message, text, now.toString(), upSql, downSql, snapshotJson);
-        return CommitRecord.builder().hash(hash).parentHash(parent).author(author).message(message).description(text)
+        String hash = secondParent == null
+                ? CommitHasher.hash(parent, author, message, text, now.toString(), upSql, downSql, snapshotJson)
+                : CommitHasher.hashMerge(parent, secondParent, author, message, text, now.toString(), upSql, downSql,
+                snapshotJson);
+        return CommitRecord.builder().hash(hash).parentHash(parent).secondParentHash(secondParent).author(author)
+                .message(message).description(text)
                 .createdAt(now)
                 .upSql(upSql).downSql(downSql).schemaSnapshotJson(snapshotJson).ddlLogHistoryJson(auditJson).build();
     }

@@ -37,7 +37,7 @@ class ZeroDowntimeDownPatternTest {
         for (ColumnModel c : columns) {
             cols.put(c.getName(), c);
         }
-        return TableModel.builder().oid(oid).schemaName("scada").name(name).columns(cols).partitioned(partitioned)
+        return TableModel.builder().oid(oid).schemaName("main").name(name).columns(cols).partitioned(partitioned)
                 .partitionKeyDef(partitioned ? "RANGE (id)" : null)
                 .estimatedRows(10).totalSizeBytes(16_384).prettySize("16 kB").build();
     }
@@ -47,7 +47,7 @@ class ZeroDowntimeDownPatternTest {
         for (TableModel x : tables) {
             t.put(x.getQualifiedName(), x);
         }
-        return DatabaseSnapshot.builder().sourceDatabaseId("sys:1@dev").serverVersion(160000).schemas(List.of("scada"))
+        return DatabaseSnapshot.builder().sourceDatabaseId("sys:1@dev").serverVersion(160000).schemas(List.of("main"))
                 .tables(t).build();
     }
 
@@ -57,12 +57,12 @@ class ZeroDowntimeDownPatternTest {
         TableModel orders = table(2, "orders", partitionedOrders, col(1, "id", "integer"), col(2, "customer_id", "integer"),
                 col(3, "amount", "numeric"));
         orders.getConstraints().put("orders_customer_fk", ConstraintModel.builder().oid(30).name("orders_customer_fk")
-                .type(ConstraintType.FOREIGN_KEY).definition("FOREIGN KEY (customer_id) REFERENCES scada.customers(id)")
+                .type(ConstraintType.FOREIGN_KEY).definition("FOREIGN KEY (customer_id) REFERENCES main.customers(id)")
                 .validated(true).signature("fk").build());
         orders.getConstraints().put("orders_amount_check", ConstraintModel.builder().oid(31).name("orders_amount_check")
                 .type(ConstraintType.CHECK).definition("CHECK ((amount >= (0)::numeric))").validated(true).signature("ck").build());
         orders.getIndexes().put("orders_customer_idx", IndexModel.builder().oid(32).name("orders_customer_idx")
-                .definition("CREATE INDEX orders_customer_idx ON scada.orders USING btree (customer_id)").signature("ix").build());
+                .definition("CREATE INDEX orders_customer_idx ON main.orders USING btree (customer_id)").signature("ix").build());
         return snapshot(customers, orders);
     }
 
@@ -85,21 +85,21 @@ class ZeroDowntimeDownPatternTest {
         SchemaDiffResult r = engine.diff(head, live);
         analyzer.annotate(r, MigrationSafetyAnalyzer.withSizes(head, live), live);
 
-        ChangeItem fk = change(r, "scada.orders.orders_customer_fk");
-        assertThat(fk.getDownSql()).contains("ALTER TABLE scada.orders ADD CONSTRAINT orders_customer_fk FOREIGN KEY");
+        ChangeItem fk = change(r, "main.orders.orders_customer_fk");
+        assertThat(fk.getDownSql()).contains("ALTER TABLE main.orders ADD CONSTRAINT orders_customer_fk FOREIGN KEY");
         assertThat(fk.getZeroDowntimeDownSql()).isEqualTo(
-                "ALTER TABLE scada.orders ADD CONSTRAINT orders_customer_fk FOREIGN KEY (customer_id) REFERENCES scada.customers(id)"
-                        + " NOT VALID;\n" + SqlScripts.STEP_MARKER + "\nALTER TABLE scada.orders VALIDATE CONSTRAINT orders_customer_fk;");
+                "ALTER TABLE main.orders ADD CONSTRAINT orders_customer_fk FOREIGN KEY (customer_id) REFERENCES main.customers(id)"
+                        + " NOT VALID;\n" + SqlScripts.STEP_MARKER + "\nALTER TABLE main.orders VALIDATE CONSTRAINT orders_customer_fk;");
         assertThat(fk.getDownAlternatives()).singleElement()
                 .satisfies(a -> assertThat(r.getDownSql()).contains(a.statement()));
 
-        ChangeItem check = change(r, "scada.orders.orders_amount_check");
+        ChangeItem check = change(r, "main.orders.orders_amount_check");
         assertThat(check.getZeroDowntimeDownSql()).contains("CHECK ((amount >= (0)::numeric)) NOT VALID;")
                 .contains("VALIDATE CONSTRAINT orders_amount_check;");
 
-        ChangeItem index = change(r, "scada.orders_customer_idx");
+        ChangeItem index = change(r, "main.orders_customer_idx");
         assertThat(index.getZeroDowntimeDownSql()).isEqualTo(SqlScripts.STEP_MARKER
-                + "\nCREATE INDEX CONCURRENTLY orders_customer_idx ON scada.orders USING btree (customer_id);\n"
+                + "\nCREATE INDEX CONCURRENTLY orders_customer_idx ON main.orders USING btree (customer_id);\n"
                 + SqlScripts.STEP_MARKER);
 
         // every replaced statement is found in the DOWN script of the whole working tree ("Use in Editor")
@@ -127,10 +127,10 @@ class ZeroDowntimeDownPatternTest {
     void alreadySafeStatementsAreLeftAlone() {
         DatabaseSnapshot schema = live(false);
         SchemaDiffResult r = SchemaDiffResult.builder().changes(new java.util.ArrayList<>(List.of(
-                ChangeItem.builder().objectName("a").downSql("CREATE INDEX CONCURRENTLY i ON scada.orders (id);").build(),
-                ChangeItem.builder().objectName("b").downSql("ALTER TABLE scada.orders ADD CONSTRAINT c FOREIGN KEY (customer_id)"
-                        + " REFERENCES scada.customers(id) NOT VALID;").build(),
-                ChangeItem.builder().objectName("c").downSql("ALTER TABLE scada.orders ADD CONSTRAINT u UNIQUE (id);").build())))
+                ChangeItem.builder().objectName("a").downSql("CREATE INDEX CONCURRENTLY i ON main.orders (id);").build(),
+                ChangeItem.builder().objectName("b").downSql("ALTER TABLE main.orders ADD CONSTRAINT c FOREIGN KEY (customer_id)"
+                        + " REFERENCES main.customers(id) NOT VALID;").build(),
+                ChangeItem.builder().objectName("c").downSql("ALTER TABLE main.orders ADD CONSTRAINT u UNIQUE (id);").build())))
                 .build();
         analyzer.annotate(r, schema, schema);
         assertThat(r.getChanges().get(0).getZeroDowntimeDownSql()).isNull();

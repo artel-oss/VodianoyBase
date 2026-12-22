@@ -13,7 +13,7 @@ a commit graph and moves changes between Dev, Stage, Prod and isolated customer 
 
 ### Why
 
-- **No Docker, single JAR** — `java -jar VodianoyBase-1.10.4.jar`, the UI is built in; nothing to install on the servers.
+- **No Docker, single JAR** — `java -jar VodianoyBase-1.10.5.jar`, the UI is built in; nothing to install on the servers.
 - **GitKraken-style graph** — commits of all environments in one graph, colored badges show where every database is.
 - **Captures changes from any IDE** — event triggers log the DDL of DBeaver / pgAdmin / DataGrip; a **Working Tree**
   node shows what is not committed yet, with ready UP / DOWN SQL and partial commits of selected changes. Tick changes
@@ -30,8 +30,10 @@ a commit graph and moves changes between Dev, Stage, Prod and isolated customer 
   hash, **Amend HEAD** to add selected working-tree changes to the last commit, Revert Commit (`git revert`), a
   right-click menu on every commit; "💀 data already lost" vs "⚠️ will be lost on apply" so nobody mistakes a reset
   for a restore.
+- **Real merge commits** — linking a diverged branch keeps both lines: the target gets a merge commit whose first
+  parent is its previous HEAD and second parent is the chosen source commit; the graph draws both parent lines.
 - **DataGrip-like connections & schema explorer** — host / port or JDBC URL, then pick the database and the schemas to
-  track (`scada`, `mdc` …); the explorer groups tables by schema (collapsible, with count and a loading skeleton).
+  track (`main`, `test` …); the explorer groups tables by schema (collapsible, with count and a loading skeleton).
   Changes are grouped by table across schemas, zero-downtime UP and DOWN patterns copy in one click, and there is a
   quick fix for defaults that still use the sequence of another schema after `CREATE TABLE … LIKE`.
 - **PostgreSQL-aware comparison** — OIDs only within the same database (linked histories match by name), schema moves
@@ -52,9 +54,9 @@ Requirements: **PostgreSQL 11+**, a **SUPERUSER** once per database to create th
 triggers (afterwards an ordinary role is enough). The portable bundle includes Java; the jar needs **Java 17+**.
 
 ```bash
-# download VodianoyBase-1.10.4.jar from the Releases page, or build it:
-mvn clean package                        # tests + UI -> target/VodianoyBase-1.10.4.jar
-java -jar target/VodianoyBase-1.10.4.jar     # then open http://localhost:8765
+# download VodianoyBase-1.10.5.jar from the Releases page, or build it:
+mvn clean package                        # tests + UI -> target/VodianoyBase-1.10.5.jar
+java -jar target/VodianoyBase-1.10.5.jar     # then open http://localhost:8765
 ```
 
 1. **Environments → Add environment** — host / port (or JDBC URL), user, password → **Load databases** → pick the
@@ -72,9 +74,9 @@ browser opens the UI URL automatically, using the actual port.
 
 GitHub Releases also contain archives with a bundled Java runtime — the machine **does not need JRE/JDK installed**:
 
-- **Windows:** `VodianoyBase-1.10.4-windows-x64.zip` → extract → run `VodianoyBase.exe` (keep the console window open);
-- **Linux:** `VodianoyBase-1.10.4-linux-x64.tar.gz` → extract → run `bin/VodianoyBase`;
-- **macOS:** `VodianoyBase-1.10.4-macos-<arch>.tar.gz` → extract → open `VodianoyBase.app`.
+- **Windows:** `VodianoyBase-1.10.5-windows-x64.zip` → extract → run `VodianoyBase.exe` (keep the console window open);
+- **Linux:** `VodianoyBase-1.10.5-linux-x64.tar.gz` → extract → run `bin/VodianoyBase`;
+- **macOS:** `VodianoyBase-1.10.5-macos-<arch>.tar.gz` → extract → open `VodianoyBase.app`.
 
 The browser opens http://localhost:8765 automatically; if it did not, open the URL manually. The portable launcher keeps `pgvc-environments.json` next to the application
 (the folder next to the exe on Windows, the app folder on Linux, the folder with the app on macOS) independently of
@@ -105,7 +107,7 @@ VodianoyBase хранит историю схемы PostgreSQL **в самой �
 
 ### Преимущества
 
-- **Без Docker, один JAR** — `java -jar VodianoyBase-1.10.4.jar`, интерфейс встроен; на серверы ничего не ставится.
+- **Без Docker, один JAR** — `java -jar VodianoyBase-1.10.5.jar`, интерфейс встроен; на серверы ничего не ставится.
 - **Граф в стиле GitKraken** — коммиты всех окружений в одном графе, цветные бейджи показывают, где каждая база.
 - **Изменения из любой IDE** — event triggers записывают DDL из DBeaver / pgAdmin / DataGrip; узел **Working Tree**
   показывает незакоммиченное с готовыми UP / DOWN SQL и позволяет закоммитить только выбранные изменения. Галочки
@@ -121,8 +123,10 @@ VodianoyBase хранит историю схемы PostgreSQL **в самой �
 - **Операции как в Git** — сообщение и описание коммита, переименование коммита во всех окружениях без смены его
   хеша, **Amend HEAD** для добавления выбранных изменений в последний коммит, обращение коммита (`git revert`), меню
   по правому клику; «💀 данные уже утеряны» и «⚠️ потеря данных при накате», чтобы сброс не путали с восстановлением.
+- **Настоящие merge-коммиты** — привязка разошедшейся ветки сохраняет обе линии: у цели появляется merge-коммит, чей
+  первый родитель — её прежний HEAD, а второй — выбранный коммит источника; граф рисует обе линии родителей.
 - **Подключения как в DataGrip и обозреватель схемы** — хост / порт или JDBC URL, затем выбор базы и отслеживаемых
-  схем (`scada`, `mdc` …); в обозревателе таблицы сгруппированы по схемам (сворачиваются, со счётчиком и
+  схем (`main`, `test` …); в обозревателе таблицы сгруппированы по схемам (сворачиваются, со счётчиком и
   заглушкой загрузки). Изменения группируются по таблицам во всех схемах, безопасные шаблоны UP и DOWN копируются в
   один клик, есть быстрое исправление `DEFAULT` с последовательностью чужой схемы после `CREATE TABLE … LIKE`.
 - **Сравнение с учётом PostgreSQL** — OID сравниваются только внутри одной базы (в связанной истории — по именам),
@@ -143,9 +147,9 @@ VodianoyBase хранит историю схемы PostgreSQL **в самой �
 достаточно обычной роли). В portable-сборке Java уже есть; обычному jar нужна **Java 17+**.
 
 ```bash
-# скачайте VodianoyBase-1.10.4.jar со страницы Releases или соберите:
-mvn clean package                        # тесты + интерфейс -> target/VodianoyBase-1.10.4.jar
-java -jar target/VodianoyBase-1.10.4.jar     # затем откройте http://localhost:8765
+# скачайте VodianoyBase-1.10.5.jar со страницы Releases или соберите:
+mvn clean package                        # тесты + интерфейс -> target/VodianoyBase-1.10.5.jar
+java -jar target/VodianoyBase-1.10.5.jar     # затем откройте http://localhost:8765
 ```
 
 1. **Окружения → Добавить окружение** — хост / порт (или JDBC URL), пользователь, пароль → **Загрузить список БД** →
@@ -163,10 +167,10 @@ java -jar target/VodianoyBase-1.10.4.jar     # затем откройте http:
 
 В GitHub Releases также лежат архивы со встроенной Java — на машине **не нужно устанавливать JRE/JDK**:
 
-- **Windows:** `VodianoyBase-1.10.4-windows-x64.zip` → распакуйте → запустите `VodianoyBase.exe` (окно консоли не
+- **Windows:** `VodianoyBase-1.10.5-windows-x64.zip` → распакуйте → запустите `VodianoyBase.exe` (окно консоли не
   закрывайте);
-- **Linux:** `VodianoyBase-1.10.4-linux-x64.tar.gz` → распакуйте → запустите `bin/VodianoyBase`;
-- **macOS:** `VodianoyBase-1.10.4-macos-<arch>.tar.gz` → распакуйте → откройте `VodianoyBase.app`.
+- **Linux:** `VodianoyBase-1.10.5-linux-x64.tar.gz` → распакуйте → запустите `bin/VodianoyBase`;
+- **macOS:** `VodianoyBase-1.10.5-macos-<arch>.tar.gz` → распакуйте → откройте `VodianoyBase.app`.
 
 Браузер откроет http://localhost:8765 автоматически; если этого не произошло, откройте адрес вручную. Portable-лаунчер хранит `pgvc-environments.json` рядом с приложением (рядом с
 exe в Windows, в папке приложения в Linux, рядом с приложением в macOS) независимо от папки запуска; путь можно

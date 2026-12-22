@@ -2,7 +2,7 @@ import type { ChangeItem, ChangeType } from '../api/types';
 
 /** Changes of one entity: the tables of one base name in every schema and everything that belongs to them. */
 export interface ChangeGroup {
-  /** base name of the entity, e.g. "mnemo_schemes" (or the object name of a change that belongs to no table) */
+  /** base name of the entity, e.g. "items" (or the object name of a change that belongs to no table) */
   key: string;
   /** positions in the full change list, in list order */
   indexes: number[];
@@ -20,9 +20,9 @@ const ATTACH = new RegExp(String.raw`^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:O
 const RELATIONS = new RegExp(String.raw`\b(?:FROM|JOIN)\s+(?:ONLY\s+)?(${QNAME})`, 'gi');
 
 /**
- * Last part of a qualified name: scada."Mnemo" -> Mnemo, public.t -> t, integration.1c_integration ->
- * 1c_integration. Parsing is done on the dot separators, not by looking for an identifier pattern inside the string:
- * an unquoted identifier with a digit first (1c_integration) must not be cut down to c_integration.
+ * Last part of a qualified name: main."item" -> item, public.t -> t, integration.1test ->
+ * 1test. Parsing is done on the dot separators, not by looking for an identifier pattern inside the string:
+ * an unquoted identifier with a digit first (1test) must not be cut down to c_integration.
  *
  * @param foldCase lower-case unquoted parts (SQL references); raw object names from the API keep their case
  */
@@ -87,7 +87,7 @@ function referenced(sql: string, re: RegExp): string[] {
   return out;
 }
 
-/** Longest known base the name contains as a whole word part ("seq_mnemo_schemes_id_seq" contains "mnemo_schemes"). */
+/** Longest known base the name contains as a whole word part ("seq_items_id_seq" contains "items"). */
 function containedBase(name: string, bases: string[]): string | null {
   let best: string | null = null;
   for (const b of bases) {
@@ -102,8 +102,8 @@ function containedBase(name: string, bases: string[]): string | null {
 }
 
 /**
- * Groups the changes by entity ("📦 mnemo_schemes"): the tables of one base name in every schema (scada, mdc, public),
- * their partitions, columns, constraints, indexes, triggers and comments, their sequences (*_mnemo_schemes_*_seq),
+ * Groups the changes by entity ("📦 items"): the tables of one base name in every schema (main, test, public),
+ * their partitions, columns, constraints, indexes, triggers and comments, their sequences (*_items_*_seq),
  * the foreign keys of other tables that reference them, and the views of the same name or reading from them.
  * Everything else forms a group of its own. Groups keep the order of the list (first change of each group).
  */

@@ -8,8 +8,9 @@ package com.vodianoy.pgvc.vcs;
  *                               whose snapshot equals the live target schema
  * @param allowSchemaDifferences link even if the live target schema differs from the snapshot of the commit
  *                               (e.g. view text formatted differently by another PostgreSQL major version)
- * @param keepTargetCommits      keep the target's own previous commits in its _pgvc.commits (they are no longer on
- *                               its history); by default they are deleted
+ * @param keepTargetCommits      kept for API compatibility. A diverged target line always stays reachable through
+ *                               the merge commit's first parent; unrelated commits of a fast-forward target are
+ *                               deleted when this is false.
  */
 public record LinkRequest(String sourceEnvironmentId, String targetEnvironmentId, String commitHash,
                           boolean allowSchemaDifferences, boolean keepTargetCommits) {
