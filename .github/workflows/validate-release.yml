@@ -1,0 +1,14 @@
+name: Validate Release Contract
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "[0-9]*"
+
+jobs:
+  validate:
+    uses: artel-oss/.github/.github/workflows/validate-release.yml@v1
+    with:
+      tag: ${{ github.ref_name }}
+      require_manifest: false
