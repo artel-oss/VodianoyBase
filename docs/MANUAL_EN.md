@@ -1,6 +1,6 @@
 # VodianoyBase — User and Architecture Manual
 
-Version 1.10.2. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
+Version 1.10.3. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
 Russian): [TECHNICAL.ru.md](TECHNICAL.ru.md).
 
 The same manual is built into the UI: the **📖 Docs** button in the top bar (works offline — on an isolated site the
@@ -187,7 +187,8 @@ commits of another project never appear in the graph and are not required for op
 - Compare, push, link and Sync require both environments to belong to the same workspace.
 - The setting lives in `pgvc-environments.json`: environments have a `workspaceId`, workspaces have their name and
   remembered active environment. Files of older versions without workspaces are read as one workspace **Default**;
-  history and data stay unchanged.
+  history and data stay unchanged. Environments without workspace metadata are adopted by the active workspace (or
+  **Default**) and the migration is saved immediately, so the open project never looks empty.
 
 ---
 
@@ -195,7 +196,9 @@ commits of another project never appear in the graph and are not required for op
 
 ### 2.1. First start
 
-1. **Start the application:** `java -jar VodianoyBase-1.10.2.jar` and open http://localhost:8765.
+1. **Start the application:** `java -jar VodianoyBase-1.10.3.jar` — the default browser opens
+   http://localhost:8765 automatically (with the actual `--server.port`). If it did not open, enter the address manually.
+   Disable auto-opening on a headless server with `--pgvc.open-browser=false`.
 2. **Add an environment:** **Environments → Add environment**: name, badge color, **Host**, **Port**, user, password
    → **Load databases**. The databases of the server (with comments) appear on the left, the schemas of the
    picked database on the right: tick the ones to track or keep **All schemas** (schemas created later are tracked
@@ -210,7 +213,8 @@ commits of another project never appear in the graph and are not required for op
 **Portable build without Java.** If the machine has no JRE/JDK, download the archive for your OS from Releases:
 `VodianoyBase-<version>-windows-x64.zip`, `...-linux-x64.tar.gz` or `...-macos-<arch>.tar.gz`. Extract and start:
 Windows — `VodianoyBase.exe` (keep the console window open), Linux — `bin/VodianoyBase`, macOS — open
-`VodianoyBase.app`. Java is bundled, nothing needs to be installed. Open http://localhost:8765.
+`VodianoyBase.app`. Java is bundled, nothing needs to be installed. The browser opens http://localhost:8765
+automatically; if not, open the address manually (the port comes from `--server.port`).
 The portable launcher keeps `pgvc-environments.json` next to the application, not in the directory it was started from:
 next to the exe on Windows, in the root of the portable folder on Linux, next to `VodianoyBase.app` on macOS. Override
 it with `--pgvc.environments-file=…`. The regular `VodianoyBase-<version>.jar` remains for machines with Java 17+. The
@@ -692,7 +696,7 @@ applied.
 | Initialize: "needs a SUPERUSER" | a superuser initializes once; afterwards an ordinary role is enough |
 | DDL does not appear in the log | check the triggers: `SELECT evtname, evtenabled FROM pg_event_trigger WHERE evtname LIKE 'pgvc%';` (`D` = disabled: `ALTER EVENT TRIGGER pgvc_ddl_trigger ENABLE;`) |
 | "Cannot connect" | JDBC URL, network, `pg_hba.conf`; **Test connection** shows the driver error |
-| Port 8765 is busy | `java -jar VodianoyBase-1.10.2.jar --server.port=9000` |
+| Port 8765 is busy | `java -jar VodianoyBase-1.10.3.jar --server.port=9000` |
 | The UI must be opened from another machine | `--server.address=0.0.0.0` (the UI has no authentication — internal networks only) |
 
 ### 5.4. Manual changes to the `_pgvc` schema

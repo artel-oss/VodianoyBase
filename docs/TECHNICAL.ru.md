@@ -354,6 +354,36 @@ view, последовательности (и последовательнос�
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
 
+## Изменения v1.10.3
+
+**Проект после обновления виден, браузер открывается сам.**
+
+- `EnvironmentManagerService.normalizeLoaded()`: строки окружений без известного `workspaceId` (старый файл,
+  частично мигрированный/рукописный JSON) теперь направляются в **активный** workspace, если он валиден, иначе в
+  `Default`/первый. Поэтому вкладка, открытая пользователем, не остаётся пустой, когда в конфиге есть проект.
+  `normalizeLoaded` выставляет `normalizedLoadChanged`; конструктор один раз сохраняет нормализованный
+  `pgvc-environments.json` (ошибка записи только логируется, запуск не падает). `activeWorkspaceId`, активные
+  окружения вкладок и `workspaceId` также сохраняются при миграции.
+- `BrowserLauncher` (`config/BrowserLauncher.java`) слушает `ApplicationReadyEvent`. Для
+  `WebServerApplicationContext` берёт **фактический** порт web-сервера, строит URL по `server.address`:
+  loopback/wildcard (`127.0.0.1`, `0.0.0.0`, `::`, `localhost`, пусто) → `localhost`, IPv6 → `[host]`.
+  URL всегда пишется в INFO `VodianoyBase UI: http://localhost:<port>/` (включая CLI/headless без открытия).
+  При `pgvc.open-browser=true` (по умолчанию в `PgVcProperties` и `application.yml`) вызывает
+  `Desktop.getDesktop().browse(URI)`; headless/неподдерживаемый Desktop/любая ошибка не мешают серверу.
+  Отключение: `--pgvc.open-browser=false`; порт: `--server.port=9000` даёт `http://localhost:9000/`.
+  Portable-лаунчер дополнительно передаёт `-Dpgvc.open-browser=true`.
+- Frontend `App`: если активный workspace пуст, но в другом workspace есть окружения, пустое состояние показывает
+  «В этом workspace пока нет окружений», имя/число окружений вкладки и кнопку **Открыть «…»**, переключающую
+  `setActiveWorkspace`; также остаётся кнопка добавить базу. Новые i18n-ключи `app.emptyWorkspace*`,
+  `app.openWorkspace`. Это подсказка, а не автоматическое переключение пользовательской вкладки.
+- Проверено: полный набор **259 тестов, 0 падений, 1 пропущен**; `tsc --noEmit`. `EnvironmentManagerServiceTest`:
+  миграция старого файла сохраняется на диск, окружения без workspace-метаданных подхватываются активным
+  workspace. `BrowserLauncherTest`: URL для localhost/wildcard/IPv6/конкретного адреса. Запуск jar 1.10.3 со старым
+  конфигом (без `workspaces`/`workspaceId`) дал workspace `Default` с окружением, сохранил метаданные в файл и записал
+  в лог `VodianoyBase UI: http://localhost:8907/`; в headless-сессии зафиксирован пропуск открытия браузера с
+  подсказкой открыть URL вручную. Edge-сценарий пустой вкладки: показан заголовок «В этом workspace пока нет
+  окружений», кнопка «Открыть «Project A workspace»» переключает вкладку и показывает оба коммита, ошибок консоли нет.
+
 ## Изменения v1.10.2
 
 **Portable-сборки со встроенной Java (без установки JRE).** Добавлен `.github/scripts/build-portable.mjs`: после

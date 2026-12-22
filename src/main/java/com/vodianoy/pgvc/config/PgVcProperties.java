@@ -28,4 +28,10 @@ public class PgVcProperties {
 
     /** Default {@code statement_timeout} of migrations, rollbacks and pushes (a request can override it). */
     private String statementTimeout = "60s";
+
+    /**
+     * Open the UI URL in the default desktop browser after the embedded server is ready. Disable on servers without
+     * a desktop or when a reverse proxy should be opened instead: {@code --pgvc.open-browser=false}.
+     */
+    private boolean openBrowser = true;
 }

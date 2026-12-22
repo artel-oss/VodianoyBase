@@ -257,7 +257,35 @@ class EnvironmentManagerServiceTest {
         assertThat(old.getEnvironment("dev").getWorkspaceId()).isEqualTo("default");
         assertThat(old.getEnvironment("prod").getWorkspaceId()).isEqualTo("default");
         assertThat(old.getActiveEnvironment()).map(Environment::getId).contains("dev");
+        JsonNode persisted = mapper.readTree(Files.readString(dir.resolve("pgvc-environments.json")));
+        assertThat(persisted.path("activeWorkspaceId").asText()).isEqualTo("default");
+        assertThat(persisted.path("workspaces").get(0).path("id").asText()).isEqualTo("default");
+        assertThat(persisted.path("environments").get(0).path("workspaceId").asText()).isEqualTo("default");
         old.destroy();
+    }
+
+    @Test
+    void legacyProjectIsAdoptedByTheActiveWorkspace() throws Exception {
+        Files.writeString(dir.resolve("pgvc-environments.json"), """
+                {
+                  "activeWorkspaceId": "current",
+                  "workspaces": [ {"id": "current", "name": "Current project"} ],
+                  "activeEnvironmentId": "dev",
+                  "environments": [
+                    {"id": "dev", "name": "Dev", "jdbcUrl": "jdbc:postgresql://127.0.0.1:1/dev"}
+                  ]
+                }
+                """);
+
+        EnvironmentManagerService migrated = newService();
+
+        assertThat(migrated.getActiveWorkspace()).map(Workspace::getId).contains("current");
+        assertThat(migrated.listActiveWorkspaceEnvironments()).extracting(Environment::getId).containsExactly("dev");
+        assertThat(migrated.listWorkspaceViews()).extracting(WorkspaceView::environmentCount).containsExactly(1);
+        JsonNode persisted = mapper.readTree(Files.readString(dir.resolve("pgvc-environments.json")));
+        assertThat(persisted.path("environments").get(0).path("workspaceId").asText()).isEqualTo("current");
+        assertThat(persisted.path("workspaces").get(0).path("activeEnvironmentId").asText()).isEqualTo("dev");
+        migrated.destroy();
     }
 
     // ------------------------------------------------------------------ v1.9.1: server / database / schemas
