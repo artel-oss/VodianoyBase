@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Starts the built VodianoyBase.jar, checks that the UI and the REST API are served, initializes _pgvc through the API.
+# Starts the built Artel VodianoyBase jar, checks that the UI and the REST API are served, initializes _pgvc through the API.
 set -euo pipefail
 workdir=$(mktemp -d)
-cp target/VodianoyBase-*.jar "$workdir/VodianoyBase.jar"
+cp target/vodianoy-base-*.jar "$workdir/vodianoy-base.jar"
 cd "$workdir"
-java -jar VodianoyBase.jar --server.port=18765 > app.log 2>&1 &
+java -jar vodianoy-base.jar --server.port=18765 > app.log 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null || true' EXIT
 

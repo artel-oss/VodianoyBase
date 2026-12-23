@@ -97,9 +97,9 @@ jobs:
         if: failure()
         run: .github/scripts/annotate-failures.sh
 
-      - name: Upload VodianoyBase.jar
+      - name: Upload Artel VodianoyBase jar
         if: success() && matrix.postgres == '16'
         uses: actions/upload-artifact@v4
         with:
-          name: VodianoyBase
-          path: target/VodianoyBase-*.jar
+          name: vodianoy-base
+          path: target/vodianoy-base-*.jar

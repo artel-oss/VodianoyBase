@@ -85,11 +85,12 @@ class I18nAndAboutApiTest {
     void aboutReportsVersionAndLicense() throws Exception {
         mvc.perform(get("/api/about"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("VodianoyBase"))
+                .andExpect(jsonPath("$.name").value("Artel VodianoyBase"))
                 .andExpect(jsonPath("$.version").value(not(startsWith("@"))))
                 .andExpect(jsonPath("$.version").value(not("dev")))
                 .andExpect(jsonPath("$.licenseSpdx").value("Apache-2.0"))
-                .andExpect(jsonPath("$.copyright").value("Copyright 2026 NoProblem2000"))
+                .andExpect(jsonPath("$.copyright").value("Copyright 2026 Artel OSS (https://github.com/artel-oss)"))
+                .andExpect(jsonPath("$.repository").value("https://github.com/artel-oss/VodianoyBase"))
                 .andExpect(jsonPath("$.licenseText").value(containsString("Apache License")))
                 .andExpect(jsonPath("$.licenseText").value(containsString("Version 2.0, January 2004")));
     }

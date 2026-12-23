@@ -13,4 +13,4 @@ Follow all shared organization rules in **[artel-oss/.github/ECOSYSTEM_RULES.md]
 ## Release Contract Notes
 - Tag strictly as SemVer `vX.Y.Z`.
 - Always include meaningful Release Notes (never empty).
-- Release bundles already use jpackage + *.sha256; next step is emitting artel-manifest.json.
+- Release bundles use jpackage + *.sha256; the release workflow emits and validates `artel-manifest.json`.

@@ -1,4 +1,4 @@
-# VodianoyBase — техническая справка
+# Artel VodianoyBase — техническая справка
 
 Подробности устройства: формат окружений, REST API, схема `_pgvc`, интроспекция, Diff Engine, офлайн-бандлы,
 синхронизация, привязка окружений и тесты. Обзор, сборка и запуск — в [README](../README.md), руководство пользователя — в [MANUAL_RU.md](MANUAL_RU.md)
@@ -360,6 +360,43 @@ view, последовательности (и последовательнос�
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
 
+## Изменения v1.10.7
+
+**Контракт релизов Artel OSS: бренд, имена артефактов, манифест и проверка.**
+
+- Отображаемое имя продукта — **Artel VodianoyBase**: UI (`TopBar`, `<title>`, `/api/about`), README, руководства,
+  встроенная справка, CLI usage, сообщения Spring и сгенерированные SQL/отчёты. Внутренние идентификаторы сохранены:
+  Java-пакет `com.vodianoy.pgvc`, Maven `artifactId` `VodianoyBase`, класс `VodianoyBaseApplication`, frontend-пакет
+  `vodianoybase-ui`, имена исполняемых файлов и app-image `VodianoyBase(.exe|.app|/bin/VodianoyBase)` (на них
+  ссылаются `entry_hints` реестра).
+- Maven `finalName` — `vodianoy-base-${project.version}`: jar теперь `target/vodianoy-base-<version>.jar` и
+  `*.jar.sha256`. Portable-архивы — `vodianoy-base-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz` и `.sha256`.
+  `build-portable.mjs`, `release.yml`, `build.yml`, `smoke-jar.sh`, `ui-demo.sh`, `cli-demo.sh`, README, руководства и
+  встроенная справка используют новые имена. Внутри архива jpackage-приложение по-прежнему `VodianoyBase`, чтобы
+  совпадать с `entry_hints` реестра.
+- Новый `.github/scripts/build-artel-manifest.mjs` пишет `artel-manifest.json` по Artel Registry & Release Manifest
+  Spec v1: `id=vodianoy-base`, `name=Artel VodianoyBase`, `tagline`, `repo=artel-oss/VodianoyBase`,
+  `runtime=bundled-jvm`, `preserve_files=["pgvc-environments.json"]`, `default_args=[]`, `health_url`,
+  `version`, RFC 3339 `released_at`, `notes` из release notes, четыре `artifacts` (windows/x64 zip,
+  linux/x64 tar.gz, macos/arm64 tar.gz, any/any jar) с прямыми URL, `sha256`, `size`, `entry`. Перед записью скрипт
+  сверяет SHA-256 с companion `.sha256`, если он есть, и падает при отсутствии/пустом файле артефакта.
+- `release.yml`: после сборки jar и скачивания portable-архивов ассеты собираются в `target/release-assets`, туда же
+  пишется манифест и публикуется одним `gh release create`. Заголовок релиза — `Artel VodianoyBase v<version>`.
+  Для тега требуется непустой `.github/release/v<version>.md`; публикация без непустых notes запрещена. После
+  публикации job `validate-release` вызывает общий workflow `artel-oss/.github/.github/workflows/validate-release.yml@v1`
+  с `require_manifest: true` — тег, наличие `artel-manifest.json` и SHA-256 ассетов проверяются в том же запуске
+  (отдельный tag-workflow не запускается от тега, созданного `GITHUB_TOKEN`).
+- `NOTICE` приведён к контракту: `Artel VodianoyBase`, `Copyright 2026 Artel OSS (https://github.com/artel-oss)`;
+  `AboutController` отдаёт тот же copyright и `artel-oss/VodianoyBase`, `pom.xml` — `name=Artel VodianoyBase`,
+  `organization=Artel OSS`, URL Artel. `AGENTS.md` отмечает, что manifest теперь формируется и проверяется релизом.
+- GitFlow: создана ветка `develop` от `main`; изменения v1.10.7 сделаны в `feature/release-contract-v1.10.7` и
+  влиты в `develop` через merge-коммит, версия/notes — в `release/v1.10.7` перед `--no-ff` merge в `main`.
+
+Проверено: `tsc --noEmit`; полный Java suite (259, 0 падений, 1 пропущен) на PG17; Maven выдаёт
+`target/vodianoy-base-<version>.jar`; локальная Windows portable-сборка создала
+`vodianoy-base-<version>-windows-x64.zip` и `.sha256`; тестовый запуск `build-artel-manifest.mjs` создал manifest с
+четырьмя артефактами и сверил их SHA-256. Production-результаты v1.10.7 проверяются после релиза (см. release).
+
 ## Изменения v1.10.6
 
 **Синхронизация переключается в режим привязки/слияния целиком, без «окна в окне».** В `SyncModal` при
@@ -432,7 +469,7 @@ merge-коммите, граф показал новый коммит с обе�
   ожидания и без наследования stdout/stderr; ошибка запуска логируется. В настоящем headless-окружении остаётся
   INFO-подсказка открыть URL вручную, сервер не падает. `--pgvc.open-browser=false` по-прежнему отключает автозапуск.
 - Проверено: после пересборки jar запуск без специальных флагов на `--server.port=8911` пишет
-  `VodianoyBase UI: http://localhost:8911/` и `Opened http://localhost:8911/ in the default browser`.
+  `Artel VodianoyBase UI: http://localhost:8911/` и `Opened http://localhost:8911/ in the default browser`.
   `BrowserLauncherTest` (URL localhost/wildcard/IPv6/адрес) проходит; полный набор тестов не менялся (259).
 
 ## Изменения v1.10.3
@@ -448,7 +485,7 @@ merge-коммите, граф показал новый коммит с обе�
 - `BrowserLauncher` (`config/BrowserLauncher.java`) слушает `ApplicationReadyEvent`. Для
   `WebServerApplicationContext` берёт **фактический** порт web-сервера, строит URL по `server.address`:
   loopback/wildcard (`127.0.0.1`, `0.0.0.0`, `::`, `localhost`, пусто) → `localhost`, IPv6 → `[host]`.
-  URL всегда пишется в INFO `VodianoyBase UI: http://localhost:<port>/` (включая CLI/headless без открытия).
+  URL всегда пишется в INFO `Artel VodianoyBase UI: http://localhost:<port>/` (включая CLI/headless без открытия).
   При `pgvc.open-browser=true` (по умолчанию в `PgVcProperties` и `application.yml`) вызывает
   `Desktop.getDesktop().browse(URI)`; headless/неподдерживаемый Desktop/любая ошибка не мешают серверу.
   Отключение: `--pgvc.open-browser=false`; порт: `--server.port=9000` даёт `http://localhost:9000/`.
@@ -461,7 +498,7 @@ merge-коммите, граф показал новый коммит с обе�
   миграция старого файла сохраняется на диск, окружения без workspace-метаданных подхватываются активным
   workspace. `BrowserLauncherTest`: URL для localhost/wildcard/IPv6/конкретного адреса. Запуск jar 1.10.3 со старым
   конфигом (без `workspaces`/`workspaceId`) дал workspace `Default` с окружением, сохранил метаданные в файл и записал
-  в лог `VodianoyBase UI: http://localhost:8907/`; в headless-сессии зафиксирован пропуск открытия браузера с
+  в лог `Artel VodianoyBase UI: http://localhost:8907/`; в headless-сессии зафиксирован пропуск открытия браузера с
   подсказкой открыть URL вручную. Edge-сценарий пустой вкладки: показан заголовок «В этом workspace пока нет
   окружений», кнопка «Открыть «Project A workspace»» переключает вкладку и показывает оба коммита, ошибок консоли нет.
 
@@ -470,7 +507,7 @@ merge-коммите, граф показал новый коммит с обе�
 **Portable-сборки со встроенной Java (без установки JRE).** Добавлен `.github/scripts/build-portable.mjs`: после
 `mvn -DskipTests package` он вызывает `jpackage --type app-image` из текущего JDK для своей ОС (Windows/Linux/macOS),
 добавляет `LICENSE`, `NOTICE`, `README-PORTABLE.txt` и `pgvc-environments.json`-путь через java-option, затем пишет
-`VodianoyBase-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz` и `.sha256` в `target/portable/dist/`.
+`vodianoy-base-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz` и `.sha256` в `target/portable/dist/`.
 
 - Runtime собирается jlink'ом из набора модулей приложения (`java.base,java.logging,java.sql,java.naming,
   java.management,java.instrument,java.security.jgss,jdk.unsupported,jdk.crypto.ec,jdk.localedata,java.desktop,
@@ -919,10 +956,11 @@ UI-сценарий `01b-wide-no-hscroll` разворачивает окно д
 
 ## Переименование v1.9.3
 
-Продукт называется **VodianoyBase**: имя в интерфейсе, окне «О проекте», руководствах, сообщениях, комментариях в
-сгенерированных SQL и отчётах CLI. Maven-артефакт — `com.vodianoy:VodianoyBase`, исполняемый файл —
-`VodianoyBase-<версия>.jar` (и `.sha256`), главный класс — `VodianoyBaseApplication`, имя приложения Spring и
-`ApplicationName` JDBC-подключений — `VodianoyBase`, frontend-пакет — `vodianoybase-ui`.
+В v1.9.3 продукт получил имя VodianoyBase. С v1.10.7 его отображаемое имя по контракту Artel OSS —
+**Artel VodianoyBase**: в интерфейсе, окне «О проекте», руководствах, сообщениях, комментариях в сгенерированных SQL
+и отчётах CLI. Maven-артефакт остаётся `com.vodianoy:VodianoyBase`, но исполняемый файл теперь
+`vodianoy-base-<версия>.jar` (и `.sha256`), главный класс — `VodianoyBaseApplication`. Имя приложения Spring и
+`ApplicationName` JDBC-подключений — `Artel VodianoyBase`; frontend-пакет — `vodianoybase-ui`.
 
 Совместимые идентификаторы сознательно не переименованы: схема `_pgvc`, `pgvc-environments.json`,
 `pgvc-settings.json`, параметры `--pgvc.*`, REST-пути `/pgvc/*`, Java-пакет `com.vodianoy.pgvc` и формат
@@ -1155,7 +1193,7 @@ migrations/<NNNN>_<short hash>_<slug>.up.sql / .down.sql   цепочка ком
 
 ### CLI-режим (`CliCommandRunner`, `CliCommands`)
 
-`java -jar VodianoyBase.jar --cli --action=…` — `VodianoyBaseApplication.main` видит `--cli`, запускает контекст без
+`java -jar vodianoy-base.jar --cli --action=…` — `VodianoyBaseApplication.main` видит `--cli`, запускает контекст без
 веб-сервера и с тихими логами, `ApplicationRunner` выполняет команду, её результат — код возврата процесса.
 
 | Команда | Что делает | Код |
@@ -1170,7 +1208,7 @@ schema-drift:
   image: eclipse-temurin:17-jre
   script:
     - echo "$PGVC_ENVIRONMENTS_JSON" > pgvc-environments.json
-    - java -jar VodianoyBase.jar --cli --action=check-drift --env=prod --output=drift.md
+    - java -jar vodianoy-base.jar --cli --action=check-drift --env=prod --output=drift.md
   artifacts: { when: always, paths: [drift.md] }
   rules: [{ if: '$CI_PIPELINE_SOURCE == "schedule"' }]
 
@@ -1178,7 +1216,7 @@ mr-schema-report:
   image: eclipse-temurin:17-jre
   script:
     - echo "$PGVC_ENVIRONMENTS_JSON" > pgvc-environments.json
-    - java -jar VodianoyBase.jar --cli --action=diff-report --env=stage --snapshot=release.pgsnap.json
+    - java -jar vodianoy-base.jar --cli --action=diff-report --env=stage --snapshot=release.pgsnap.json
         --output=pr-comment.md --fail-on=dangerous
     - 'curl -sf -X POST -H "PRIVATE-TOKEN: $GITLAB_TOKEN" --data-urlencode "body@pr-comment.md"
         "$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes"'
@@ -1301,8 +1339,8 @@ statement_timeout`), шаг с `CREATE/DROP INDEX CONCURRENTLY`, `REINDEX … CO
 
 ## Portable-сборка (со встроенной Java)
 
-`VodianoyBase-<version>.jar` остаётся лёгким кросс-платформенным артефактом для Java 17+. Для машин без JRE
-публикуются архивы `VodianoyBase-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz` со встроенным jlink-runtime.
+`vodianoy-base-<version>.jar` остаётся лёгким кросс-платформенным артефактом для Java 17+. Для машин без JRE
+публикуются архивы `vodianoy-base-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz` со встроенным jlink-runtime.
 `jpackage` собирает только под свою ОС, поэтому `.github/workflows/release.yml` запускает матрицу
 `windows-latest` / `ubuntu-latest` / `macos-latest` и публикует все архивы вместе с jar только после успеха всех
 сборок. `.github/scripts/build-portable.mjs` — единая точка сборки:

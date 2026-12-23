@@ -39,7 +39,7 @@ public class BrowserLauncher {
             return;
         }
         String url = browserUrl(environment.getProperty("server.address", "127.0.0.1"), port);
-        log.info("VodianoyBase UI: {}", url);
+        log.info("Artel VodianoyBase UI: {}", url);
         if (!properties.isOpenBrowser()) {
             return;
         }
