@@ -15,12 +15,12 @@ import java.nio.charset.StandardCharsets;
 @RequestMapping("/api")
 public class AboutController {
 
-    public static final String NAME = "VodianoyBase";
+    public static final String NAME = "Artel VodianoyBase";
     public static final String LICENSE_NAME = "Apache License 2.0";
     public static final String LICENSE_SPDX = "Apache-2.0";
     public static final String LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0";
-    public static final String COPYRIGHT = "Copyright 2026 NoProblem2000";
-    public static final String REPOSITORY = "https://github.com/NoProblem2000/VodianoyBase";
+    public static final String COPYRIGHT = "Copyright 2026 Artel OSS (https://github.com/artel-oss)";
+    public static final String REPOSITORY = "https://github.com/artel-oss/VodianoyBase";
 
     private final AboutInfo info;
 

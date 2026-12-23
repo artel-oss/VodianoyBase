@@ -26,8 +26,8 @@ $PSQL -d demo_customer -c "CREATE OR REPLACE FUNCTION sales.touch_customer() RET
 
 mkdir -p /tmp/ui-artifacts/git-export
 workdir=$(mktemp -d)
-cp target/VodianoyBase-*.jar "$workdir/VodianoyBase.jar"
-(cd "$workdir" && nohup java -jar VodianoyBase.jar --server.port=18766 > app.log 2>&1 &)
+cp target/vodianoy-base-*.jar "$workdir/vodianoy-base.jar"
+(cd "$workdir" && nohup java -jar vodianoy-base.jar --server.port=18766 > app.log 2>&1 &)
 echo "$workdir" > /tmp/ui-demo-workdir
 API=http://127.0.0.1:18766/api
 for _ in $(seq 1 60); do curl -sf $API/environments > /dev/null && break; sleep 1; done

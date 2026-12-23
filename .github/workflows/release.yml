@@ -56,7 +56,10 @@ jobs:
           if gh release view "$tag" > /dev/null 2>&1; then
             echo "Release $tag already exists"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [ "$GITHUB_REF_TYPE" != "tag" ] && [ ! -f ".github/release/$tag.md" ]; then
+          if [ ! -f ".github/release/$tag.md" ]; then
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              echo "::error::Missing release notes .github/release/$tag.md for tag $tag"; exit 1
+            fi
             echo "No .github/release/$tag.md: nothing to release"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
           echo "Releasing $tag"; echo "go=true" >> "$GITHUB_OUTPUT"
@@ -126,7 +129,9 @@ jobs:
 
       - name: Checksum jar
         working-directory: target
-        run: sha256sum "VodianoyBase-$VERSION.jar" > "VodianoyBase-$VERSION.jar.sha256" && cat "VodianoyBase-$VERSION.jar.sha256"
+        run: |
+          sha256sum "vodianoy-base-$VERSION.jar" > "vodianoy-base-$VERSION.jar.sha256"
+          cat "vodianoy-base-$VERSION.jar.sha256"
 
       - name: Download portable bundles
         uses: actions/download-artifact@v4
@@ -135,16 +140,41 @@ jobs:
           pattern: portable-*
           merge-multiple: true
 
-      - name: Publish release
+      - name: Collect assets and generate Artel manifest
         run: |
-          notes=".github/release/$TAG.md"
-          [ -f "$notes" ] || notes=/dev/null
+          mkdir -p target/release-assets
+          cp "target/vodianoy-base-$VERSION.jar" "target/vodianoy-base-$VERSION.jar.sha256" target/release-assets/
           shopt -s nullglob
           portable=(target/portable-assets/*)
           if [ ${#portable[@]} -eq 0 ]; then
             echo "::error::No portable bundles were downloaded"; exit 1
           fi
+          cp "${portable[@]}" target/release-assets/
+          node .github/scripts/build-artel-manifest.mjs \
+            --version "$VERSION" --tag "$TAG" --release-dir target/release-assets \
+            --notes-file ".github/release/$TAG.md"
+
+      - name: Publish release
+        run: |
+          notes=".github/release/$TAG.md"
+          if [ ! -s "$notes" ]; then
+            echo "::error::Release notes are missing or empty: $notes"; exit 1
+          fi
+          shopt -s nullglob
+          assets=(target/release-assets/*)
+          if [ ${#assets[@]} -eq 0 ]; then
+            echo "::error::No release assets were collected"; exit 1
+          fi
           # creates the tag on this commit when it does not exist yet
           gh release create "$TAG" \
-            "target/VodianoyBase-$VERSION.jar" "target/VodianoyBase-$VERSION.jar.sha256" "${portable[@]}" \
-            --target "$GITHUB_SHA" --title "VodianoyBase $TAG" --notes-file "$notes"
+            "${assets[@]}" \
+            --target "$GITHUB_SHA" --title "Artel VodianoyBase $TAG" --notes-file "$notes"
+
+  validate-release:
+    name: Validate release contract
+    needs: [plan, release]
+    if: needs.plan.outputs.go == 'true'
+    uses: artel-oss/.github/.github/workflows/validate-release.yml@v1
+    with:
+      tag: ${{ needs.plan.outputs.tag }}
+      require_manifest: true

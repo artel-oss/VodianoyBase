@@ -351,7 +351,7 @@ public class EnvironmentManagerService implements DisposableBean {
         Properties p = new Properties();
         p.setProperty("connectTimeout", Integer.toString(properties.getConnectTimeoutSeconds()));
         p.setProperty("loginTimeout", Integer.toString(properties.getConnectTimeoutSeconds()));
-        p.setProperty("ApplicationName", "VodianoyBase");
+        p.setProperty("ApplicationName", "Artel VodianoyBase");
         p.setProperty("currentSchema", env.getSchemaName());
         return p;
     }
@@ -509,7 +509,7 @@ public class EnvironmentManagerService implements DisposableBean {
         Properties props = new Properties();
         props.setProperty("connectTimeout", Integer.toString(properties.getConnectTimeoutSeconds()));
         props.setProperty("loginTimeout", Integer.toString(properties.getConnectTimeoutSeconds()));
-        props.setProperty("ApplicationName", "VodianoyBase");
+        props.setProperty("ApplicationName", "Artel VodianoyBase");
         if (env.getUsername() != null && !env.getUsername().isEmpty()) {
             props.setProperty("user", env.getUsername());
         }

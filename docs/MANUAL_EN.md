@@ -1,6 +1,6 @@
-# VodianoyBase — User and Architecture Manual
+# Artel VodianoyBase — User and Architecture Manual
 
-Version 1.10.6. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
+Version 1.10.7. Русская версия: [MANUAL_RU.md](MANUAL_RU.md). REST API, formats and internal algorithms (in
 Russian): [TECHNICAL.ru.md](TECHNICAL.ru.md).
 
 The same manual is built into the UI: the **📖 Docs** button in the top bar (works offline — on an isolated site the
@@ -17,7 +17,7 @@ single `.jar` is enough).
    2.3. [Workflow B: New SQL Migration](#23-workflow-b-a-migration-through-new-sql-migration) ·
    2.4. [Discarding uncommitted changes](#24-discarding-uncommitted-changes-safely)
 3. [Branches and history](#3-branches-and-history)
-   3.1. [What a branch is](#31-what-a-branch-is-in-vodianoybase) · 3.2. [Switching](#32-switching-between-environments-and-branches) ·
+   3.1. [What a branch is](#31-what-a-branch-is-in-artel-vodianoybase) · 3.2. [Switching](#32-switching-between-environments-and-branches) ·
    3.3. [Rollback](#33-rolling-a-database-back-to-a-commit) · 3.4. [Revert Commit](#34-reverting-one-commit-revert-commit) ·
    3.5. [Context menu](#35-commit-context-menu) · 3.6. [Deleting commits and branches](#36-deleting-commits-and-branches)
 4. [Playbook: shipping changes to a customer](#4-playbook-shipping-changes-to-an-external-customer)
@@ -33,13 +33,13 @@ single `.jar` is enough).
 
 ### 1.1. Components
 
-VodianoyBase is one Spring Boot application (`VodianoyBase-<version>.jar`) with an embedded React UI. No Docker, no
+Artel VodianoyBase is one Spring Boot application (`vodianoy-base-<version>.jar`) with an embedded React UI. No Docker, no
 separate metadata database, no agents on servers: the version history of every database is stored **in that
 database**, in the `_pgvc` schema.
 
 ```mermaid
 graph TD
-    UI["Web UI (React)<br/>commit graph, Working Tree, dialogs"] -->|REST /api| APP["VodianoyBase.jar<br/>Spring Boot, localhost:8765"]
+    UI["Web UI (React)<br/>commit graph, Working Tree, dialogs"] -->|REST /api| APP["vodianoy-base.jar<br/>Spring Boot, localhost:8765"]
     CLI["CLI: --cli --action=check-drift / diff-report"] --> APP
     APP --> ENV["pgvc-environments.json<br/>connections Dev / Stage / Prod …"]
     APP -->|JDBC, one pool per environment| DEV[("Dev<br/>application schemas + _pgvc")]
@@ -103,7 +103,7 @@ sequenceDiagram
     participant PG as PostgreSQL
     participant ET as pgvc_ddl_trigger
     participant LOG as _pgvc.ddl_audit_log
-    participant UI as VodianoyBase
+    participant UI as Artel VodianoyBase
     IDE->>PG: ALTER TABLE sales.orders ADD COLUMN note text
     PG->>ET: ddl_command_end
     ET->>LOG: INSERT (ALTER TABLE, sales.orders, query text, user)
@@ -196,7 +196,7 @@ commits of another project never appear in the graph and are not required for op
 
 ### 2.1. First start
 
-1. **Start the application:** `java -jar VodianoyBase-1.10.6.jar` — the default browser opens
+1. **Start the application:** `java -jar vodianoy-base-1.10.7.jar` — the default browser opens
    http://localhost:8765 automatically (with the actual `--server.port`). If it did not open, enter the address manually.
    Disable auto-opening on a headless server with `--pgvc.open-browser=false`.
 2. **Add an environment:** **Environments → Add environment**: name, badge color, **Host**, **Port**, user, password
@@ -211,13 +211,13 @@ commits of another project never appear in the graph and are not required for op
    version control.
 
 **Portable build without Java.** If the machine has no JRE/JDK, download the archive for your OS from Releases:
-`VodianoyBase-<version>-windows-x64.zip`, `...-linux-x64.tar.gz` or `...-macos-<arch>.tar.gz`. Extract and start:
+`vodianoy-base-<version>-windows-x64.zip`, `...-linux-x64.tar.gz` or `...-macos-<arch>.tar.gz`. Extract and start:
 Windows — `VodianoyBase.exe` (keep the console window open), Linux — `bin/VodianoyBase`, macOS — open
 `VodianoyBase.app`. Java is bundled, nothing needs to be installed. The browser opens http://localhost:8765
 automatically; if not, open the address manually (the port comes from `--server.port`).
 The portable launcher keeps `pgvc-environments.json` next to the application, not in the directory it was started from:
 next to the exe on Windows, in the root of the portable folder on Linux, next to `VodianoyBase.app` on macOS. Override
-it with `--pgvc.environments-file=…`. The regular `VodianoyBase-<version>.jar` remains for machines with Java 17+. The
+it with `--pgvc.environments-file=…`. The regular `vodianoy-base-<version>.jar` remains for machines with Java 17+. The
 bundles are not code-signed yet: SmartScreen or Gatekeeper may ask for confirmation.
 
 > **Warning.** Connections are stored in `pgvc-environments.json` next to the jar, passwords in plain text. Do not
@@ -380,7 +380,7 @@ sequenceDiagram
 
 ## 3. Branches and history
 
-### 3.1. What a branch is in VodianoyBase
+### 3.1. What a branch is in Artel VodianoyBase
 
 > **Important.** There are **no** named branches like `git branch feature-x`: every database has one history and one
 > `HEAD` pointer. A "branch" is a line in the graph that appears by itself.
@@ -704,7 +704,7 @@ applied.
 | Initialize: "needs a SUPERUSER" | a superuser initializes once; afterwards an ordinary role is enough |
 | DDL does not appear in the log | check the triggers: `SELECT evtname, evtenabled FROM pg_event_trigger WHERE evtname LIKE 'pgvc%';` (`D` = disabled: `ALTER EVENT TRIGGER pgvc_ddl_trigger ENABLE;`) |
 | "Cannot connect" | JDBC URL, network, `pg_hba.conf`; **Test connection** shows the driver error |
-| Port 8765 is busy | `java -jar VodianoyBase-1.10.6.jar --server.port=9000` |
+| Port 8765 is busy | `java -jar vodianoy-base-1.10.7.jar --server.port=9000` |
 | The UI must be opened from another machine | `--server.address=0.0.0.0` (the UI has no authentication — internal networks only) |
 
 ### 5.4. Manual changes to the `_pgvc` schema

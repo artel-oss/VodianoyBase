@@ -1,6 +1,6 @@
 spring:
   application:
-    name: VodianoyBase
+    name: Artel VodianoyBase
   main:
     banner-mode: off
   jackson:

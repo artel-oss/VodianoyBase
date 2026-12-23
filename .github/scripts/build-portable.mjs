@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /*
- * Builds the portable VodianoyBase bundle for the current operating system with a bundled Java runtime.
+ * Builds the portable Artel VodianoyBase bundle for the current operating system with a bundled Java runtime.
  *
  * Run after `mvn -DskipTests package`:
  *   node .github/scripts/build-portable.mjs [--version 1.10.2]
  *
- * Output: target/portable/dist/VodianoyBase-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz and its .sha256.
+ * Output: target/portable/dist/vodianoy-base-<version>-<windows|linux|macos>-<arch>.zip|.tar.gz and its .sha256.
  * jpackage can only build for the OS it runs on, so the release workflow runs this script on Windows, Linux and macOS.
  * The jar stays the small cross-platform artifact; the portable bundle is for machines without a JRE.
  */
@@ -79,14 +79,14 @@ function portableReadme(version, platform) {
       ? 'VodianoyBase.app/Contents/MacOS/VodianoyBase --server.port=9000'
       : './bin/VodianoyBase --server.port=9000';
   return [
-    `VodianoyBase ${version} — portable`,
+    `Artel VodianoyBase ${version} — portable`,
     '',
     'Java is bundled with this distribution: no JRE or JDK needs to be installed.',
     '',
     'Start',
     '  1. Extract the archive to any folder.',
     `  2. ${runLine}`,
-    '  3. VodianoyBase opens http://localhost:8765 in your default browser automatically.',
+    '  3. Artel VodianoyBase opens http://localhost:8765 in your default browser automatically.',
     '     If it did not open, enter the address manually.',
     '',
     'The bundled launcher uses pgvc-environments.json next to the application (the folder next to',
@@ -99,7 +99,7 @@ function portableReadme(version, platform) {
     'Stop',
     '  Close the console window (Windows) or terminate the VodianoyBase process.',
     '',
-    'The usual self-contained VodianoyBase-<version>.jar is still published for machines with Java 17+.',
+    'The usual self-contained vodianoy-base-<version>.jar is still published for machines with Java 17+.',
     'The portable bundle includes an OpenJDK runtime built by jpackage; see LICENSE and NOTICE.',
     '',
   ].join('\n');
@@ -125,7 +125,7 @@ function main() {
   if (version !== pomVersion()) fail(`--version ${version} does not match pom.xml (${pomVersion()})`);
   if (!/^\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$/.test(version)) fail(`Invalid application version: ${version}`);
   if (platform === 'linux' && !['x64', 'arm64'].includes(arch)) fail(`Unsupported Linux architecture: ${arch}`);
-  const jar = path.join(TARGET, `VodianoyBase-${version}.jar`);
+  const jar = path.join(TARGET, `vodianoy-base-${version}.jar`);
   if (!fs.existsSync(jar)) fail(`${jar} not found; run "mvn -B -ntp -DskipTests package" first`);
   const jpackage = javaTool('jpackage');
   if (spawnSync(jpackage, ['--version'], { stdio: 'ignore' }).status !== 0) {
@@ -170,7 +170,7 @@ function main() {
   fs.copyFileSync(path.join(ROOT, 'NOTICE'), path.join(appDir, 'NOTICE'));
   fs.writeFileSync(path.join(appDir, 'README-PORTABLE.txt'), portableReadme(version, platform), 'utf8');
 
-  const archiveName = `VodianoyBase-${version}-${expectedPlatform}-${arch}.${platform === 'win' ? 'zip' : 'tar.gz'}`;
+  const archiveName = `vodianoy-base-${version}-${expectedPlatform}-${arch}.${platform === 'win' ? 'zip' : 'tar.gz'}`;
   const archive = path.join(DIST, archiveName);
   if (platform === 'win') {
     zipFolder(appDir, archive);
