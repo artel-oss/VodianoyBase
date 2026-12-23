@@ -14,7 +14,7 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerA
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
- * VodianoyBase entry point: {@code java -jar VodianoyBase.jar}, then open http://localhost:8765.
+ * Artel VodianoyBase entry point: {@code java -jar vodianoy-base.jar}, then open http://localhost:8765.
  *
  * <p>There is no single application DataSource: every environment (Dev, Test, Prod ...) gets its own
  * connection pool from {@link com.vodianoy.pgvc.environment.EnvironmentManagerService}, so the

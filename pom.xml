@@ -14,9 +14,9 @@
     <groupId>com.vodianoy</groupId>
     <artifactId>VodianoyBase</artifactId>
     <version>1.10.6</version>
-    <name>VodianoyBase</name>
+    <name>Artel VodianoyBase</name>
     <description>Version control with a visual commit graph for PostgreSQL 11+ schemas</description>
-    <url>https://github.com/NoProblem2000/VodianoyBase</url>
+    <url>https://github.com/artel-oss/VodianoyBase</url>
     <inceptionYear>2026</inceptionYear>
 
     <licenses>
@@ -28,12 +28,12 @@
     </licenses>
 
     <organization>
-        <name>NoProblem2000</name>
-        <url>https://github.com/NoProblem2000</url>
+        <name>Artel OSS</name>
+        <url>https://github.com/artel-oss</url>
     </organization>
 
     <scm>
-        <url>https://github.com/NoProblem2000/VodianoyBase</url>
+        <url>https://github.com/artel-oss/VodianoyBase</url>
     </scm>
 
     <properties>
@@ -81,6 +81,7 @@
     </dependencies>
 
     <build>
+        <finalName>vodianoy-base-${project.version}</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

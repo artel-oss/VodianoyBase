@@ -1,4 +1,4 @@
-# VodianoyBase
+# Artel VodianoyBase
 
 **Git-like version control for PostgreSQL schemas** — one executable jar with a GitKraken-style web UI.
 
@@ -8,12 +8,12 @@
 
 ## English
 
-VodianoyBase keeps the history of a PostgreSQL schema **inside the database itself** (schema `_pgvc`), shows it as
+Artel VodianoyBase keeps the history of a PostgreSQL schema **inside the database itself** (schema `_pgvc`), shows it as
 a commit graph and moves changes between Dev, Stage, Prod and isolated customer sites.
 
 ### Why
 
-- **No Docker, single JAR** — `java -jar VodianoyBase-1.10.6.jar`, the UI is built in; nothing to install on the servers.
+- **No Docker, single JAR** — `java -jar vodianoy-base-1.10.6.jar`, the UI is built in; nothing to install on the servers.
 - **GitKraken-style graph** — commits of all environments in one graph, colored badges show where every database is.
 - **Captures changes from any IDE** — event triggers log the DDL of DBeaver / pgAdmin / DataGrip; a **Working Tree**
   node shows what is not committed yet, with ready UP / DOWN SQL and partial commits of selected changes. Tick changes
@@ -54,9 +54,9 @@ Requirements: **PostgreSQL 11+**, a **SUPERUSER** once per database to create th
 triggers (afterwards an ordinary role is enough). The portable bundle includes Java; the jar needs **Java 17+**.
 
 ```bash
-# download VodianoyBase-1.10.6.jar from the Releases page, or build it:
-mvn clean package                        # tests + UI -> target/VodianoyBase-1.10.6.jar
-java -jar target/VodianoyBase-1.10.6.jar     # then open http://localhost:8765
+# download vodianoy-base-1.10.6.jar from the Releases page, or build it:
+mvn clean package                        # tests + UI -> target/vodianoy-base-1.10.6.jar
+java -jar target/vodianoy-base-1.10.6.jar     # then open http://localhost:8765
 ```
 
 1. **Environments → Add environment** — host / port (or JDBC URL), user, password → **Load databases** → pick the
@@ -74,9 +74,9 @@ browser opens the UI URL automatically, using the actual port.
 
 GitHub Releases also contain archives with a bundled Java runtime — the machine **does not need JRE/JDK installed**:
 
-- **Windows:** `VodianoyBase-1.10.6-windows-x64.zip` → extract → run `VodianoyBase.exe` (keep the console window open);
-- **Linux:** `VodianoyBase-1.10.6-linux-x64.tar.gz` → extract → run `bin/VodianoyBase`;
-- **macOS:** `VodianoyBase-1.10.6-macos-<arch>.tar.gz` → extract → open `VodianoyBase.app`.
+- **Windows:** `vodianoy-base-1.10.6-windows-x64.zip` → extract → run `VodianoyBase.exe` (keep the console window open);
+- **Linux:** `vodianoy-base-1.10.6-linux-x64.tar.gz` → extract → run `bin/VodianoyBase`;
+- **macOS:** `vodianoy-base-1.10.6-macos-<arch>.tar.gz` → extract → open `VodianoyBase.app`.
 
 The browser opens http://localhost:8765 automatically; if it did not, open the URL manually. The portable launcher keeps `pgvc-environments.json` next to the application
 (the folder next to the exe on Windows, the app folder on Linux, the folder with the app on macOS) independently of
@@ -84,6 +84,9 @@ the directory it was started from; pass `--pgvc.environments-file=…` to overri
 for machines with Java 17+. The bundles are not code-signed yet: Windows SmartScreen / macOS Gatekeeper may ask for
 confirmation. To build a bundle locally (needs JDK 17+ with `jpackage`): `mvn -DskipTests package` then
 `node .github/scripts/build-portable.mjs`.
+
+Every release also ships `artel-manifest.json` with the artifact URLs, sizes and SHA-256 digests for Artel Launcher,
+plus a `.sha256` file next to every download.
 
 ### Documentation
 
@@ -102,12 +105,12 @@ confirmation. To build a bundle locally (needs JDK 17+ with `jpackage`): `mvn -D
 
 ## Русский
 
-VodianoyBase хранит историю схемы PostgreSQL **в самой базе** (схема `_pgvc`), показывает её графом коммитов и
+Artel VodianoyBase хранит историю схемы PostgreSQL **в самой базе** (схема `_pgvc`), показывает её графом коммитов и
 переносит изменения между Dev, Stage, Prod и изолированными площадками заказчиков.
 
 ### Преимущества
 
-- **Без Docker, один JAR** — `java -jar VodianoyBase-1.10.6.jar`, интерфейс встроен; на серверы ничего не ставится.
+- **Без Docker, один JAR** — `java -jar vodianoy-base-1.10.6.jar`, интерфейс встроен; на серверы ничего не ставится.
 - **Граф в стиле GitKraken** — коммиты всех окружений в одном графе, цветные бейджи показывают, где каждая база.
 - **Изменения из любой IDE** — event triggers записывают DDL из DBeaver / pgAdmin / DataGrip; узел **Working Tree**
   показывает незакоммиченное с готовыми UP / DOWN SQL и позволяет закоммитить только выбранные изменения. Галочки
@@ -147,9 +150,9 @@ VodianoyBase хранит историю схемы PostgreSQL **в самой �
 достаточно обычной роли). В portable-сборке Java уже есть; обычному jar нужна **Java 17+**.
 
 ```bash
-# скачайте VodianoyBase-1.10.6.jar со страницы Releases или соберите:
-mvn clean package                        # тесты + интерфейс -> target/VodianoyBase-1.10.6.jar
-java -jar target/VodianoyBase-1.10.6.jar     # затем откройте http://localhost:8765
+# скачайте vodianoy-base-1.10.6.jar со страницы Releases или соберите:
+mvn clean package                        # тесты + интерфейс -> target/vodianoy-base-1.10.6.jar
+java -jar target/vodianoy-base-1.10.6.jar     # затем откройте http://localhost:8765
 ```
 
 1. **Окружения → Добавить окружение** — хост / порт (или JDBC URL), пользователь, пароль → **Загрузить список БД** →
@@ -167,16 +170,19 @@ java -jar target/VodianoyBase-1.10.6.jar     # затем откройте http:
 
 В GitHub Releases также лежат архивы со встроенной Java — на машине **не нужно устанавливать JRE/JDK**:
 
-- **Windows:** `VodianoyBase-1.10.6-windows-x64.zip` → распакуйте → запустите `VodianoyBase.exe` (окно консоли не
+- **Windows:** `vodianoy-base-1.10.6-windows-x64.zip` → распакуйте → запустите `VodianoyBase.exe` (окно консоли не
   закрывайте);
-- **Linux:** `VodianoyBase-1.10.6-linux-x64.tar.gz` → распакуйте → запустите `bin/VodianoyBase`;
-- **macOS:** `VodianoyBase-1.10.6-macos-<arch>.tar.gz` → распакуйте → откройте `VodianoyBase.app`.
+- **Linux:** `vodianoy-base-1.10.6-linux-x64.tar.gz` → распакуйте → запустите `bin/VodianoyBase`;
+- **macOS:** `vodianoy-base-1.10.6-macos-<arch>.tar.gz` → распакуйте → откройте `VodianoyBase.app`.
 
 Браузер откроет http://localhost:8765 автоматически; если этого не произошло, откройте адрес вручную. Portable-лаунчер хранит `pgvc-environments.json` рядом с приложением (рядом с
 exe в Windows, в папке приложения в Linux, рядом с приложением в macOS) независимо от папки запуска; путь можно
 переопределить `--pgvc.environments-file=…`. Обычный jar остаётся для машин с Java 17+. Сборки пока не подписаны
 кодом: SmartScreen / Gatekeeper может попросить подтверждение. Чтобы собрать portable-версию локально (нужен JDK 17+
 с `jpackage`): `mvn -DskipTests package`, затем `node .github/scripts/build-portable.mjs`.
+
+Каждый релиз также содержит `artel-manifest.json` с URL, размерами и SHA-256 артефактов для Artel Launcher и файл
+`.sha256` рядом с каждой загрузкой.
 
 ### Документация
 
