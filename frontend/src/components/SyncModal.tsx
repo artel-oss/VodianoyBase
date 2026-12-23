@@ -118,14 +118,27 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
         tone: RELATION_TONE[comparison.relation],
       }
     : null;
+  // If a link / merge is needed, this is a different operation, not a push: the whole modal switches to it
+  // (title, subtitle, body and footer) instead of showing an extra link dialog inside the sync dialog.
+  const linkMode = linkable === true && comparison !== null;
+  const mergeMode = linkMode && !!comparison?.targetHead;
 
   return (
     <Modal
-      title={t('sync.title')}
-      subtitle={t('sync.subtitle')}
+      title={linkMode
+        ? t(mergeMode ? 'link.mergeTitle' : 'link.title', { target: targetName, source: sourceName })
+        : t('sync.title')}
+      subtitle={linkMode ? t(mergeMode ? 'link.mergeSubtitle' : 'link.dialogSubtitle') : t('sync.subtitle')}
       onClose={onClose}
       width="max-w-4xl"
-      footer={
+      footer={linkMode ? (
+        <>
+          <span className="flex-1" />
+          <button className="btn" onClick={onClose}>
+            {t('common.close')}
+          </button>
+        </>
+      ) : (
         <>
           <label className="flex items-center gap-2 text-xs text-gray-400">
             <input type="checkbox" checked={allowDirty} onChange={(e) => setAllowDirty(e.target.checked)} />
@@ -139,14 +152,14 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
           <button className="btn" onClick={onClose}>
             {t('common.close')}
           </button>
-          <button className="btn btn-primary" disabled={!pushable || busy || pushing.length === 0 || (linkable && !allowDirty)} onClick={() => void push()}>
+          <button className="btn btn-primary" disabled={!pushable || busy || pushing.length === 0} onClick={() => void push()}>
             <Send size={14} /> {busy ? t('sync.pushing') : tn('plural.pushCommits', pushing.length)}
           </button>
         </>
-      }
+      )}
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-[1fr_auto_1fr_1fr] items-end gap-3">
+        <div className={`grid ${linkMode ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-[1fr_auto_1fr_1fr]'} items-end gap-3`}>
           <label>
             <span className="label">{t('sync.from')}</span>
             <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
@@ -169,7 +182,7 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
               ))}
             </select>
           </label>
-          <label>
+          <label className={linkMode ? 'hidden' : undefined}>
             <span className="label">{t('sync.upTo')}</span>
             <select className="input" value={tip} onChange={(e) => setTip(e.target.value)} disabled={!pushable}>
               <option value="">{t('sync.sourceHead')}</option>
@@ -186,7 +199,20 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
 
         {error && <p className="rounded-md border border-red-800 bg-red-950/40 px-3 py-2 text-red-200">{error}</p>}
         {!comparison && !error && <p className="text-gray-500">{t('sync.comparing')}</p>}
-        {comparison && relation && (
+        {comparison && linkMode && (
+          <LinkPanel
+            key={`${source}>${target}:${comparison.sourceHead}:${comparison.targetHead}`}
+            comparison={comparison}
+            history={history}
+            sourceName={sourceName}
+            targetName={targetName}
+            onLinked={(r) => {
+              onLinked(r);
+              setReload((n) => n + 1);
+            }}
+          />
+        )}
+        {comparison && !linkMode && relation && (
           <>
             <div className="rounded-md border border-kraken-line bg-kraken-bg px-3 py-2.5">
               <div className="flex items-center gap-2">
@@ -203,20 +229,7 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
                 </div>
               )}
             </div>
-            {linkable && (
-              <LinkPanel
-                key={`${source}>${target}:${comparison.sourceHead}:${comparison.targetHead}`}
-                comparison={comparison}
-                history={history}
-                sourceName={sourceName}
-                targetName={targetName}
-                onLinked={(r) => {
-                  onLinked(r);
-                  setReload((n) => n + 1);
-                }}
-              />
-            )}
-            {pushing.length > 0 && (!linkable || allowDirty) && (
+            {pushing.length > 0 && (
               <div>
                 <div className="panel-title mb-1.5">{t('sync.commitsToPush')}</div>
                 <ol className="rounded-md border border-kraken-line px-3 py-1.5">
@@ -312,11 +325,8 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
   }
 
   return (
-    <div className="rounded-md border border-sky-800 bg-sky-950/30 px-3 py-3">
-      <div className="flex items-center gap-2 font-semibold text-sky-200">
-        <Link2 size={15} /> {t(merge ? 'link.mergeTitle' : 'link.title', { target: targetName, source: sourceName })}
-      </div>
-      <p className="mt-1 text-gray-300">
+    <div>
+      <p className="text-gray-300">
         {rich(merge ? 'link.introMerge' : 'link.intro', { target: targetName, source: sourceName, noSql: <b>{t('link.noSql')}</b> })}
       </p>
       {match ? (
