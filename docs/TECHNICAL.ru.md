@@ -393,7 +393,7 @@ view, последовательности (и последовательнос�
   `jpackage.app-path` для Windows/Linux/macOS).
 
 Проверено: полный Java suite — **269 тестов, 0 падений, 1 пропущен**; `tsc --noEmit`. Реальный запуск
-`vodianoy-base-1.10.7.jar` с временным `LOCALAPPDATA` и старыми файлами в cwd перенёс оба файла в
+`vodianoy-base-1.10.8.jar` с временным `LOCALAPPDATA` и старыми файлами в cwd перенёс оба файла в
 `%LOCALAPPDATA%\Artel\VodianoyBase\` и удалил cwd-копии; запуск Windows portable из
 `VodianoyBase/VodianoyBase.exe` так же перенёс файлы из корня старого portable-бандла (через
 `jpackage.app-path`). Явный `--pgvc.environments-file=…` создал файл по указанному пути и не трогал системный
