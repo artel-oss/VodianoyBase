@@ -63,7 +63,7 @@ public class CliCommands {
                   to reach the snapshot (without --snapshot: the uncommitted changes since HEAD), with the risk of
                   every change. With --fail-on the exit code is 2 when a change reaches that risk level.
 
-              Environments are read from ./pgvc-environments.json (--pgvc.environments-file=<path> to change it);
+              Environments are read from the per-user OS config directory (--pgvc.environments-file=<path> to override);
               the default ignore rules from pgvc-settings.json next to it.
               Exit codes: 0 ok, 1 error, 2 drift / risk threshold reached.
             """;

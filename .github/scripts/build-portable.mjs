@@ -78,6 +78,11 @@ function portableReadme(version, platform) {
     : platform === 'mac'
       ? 'VodianoyBase.app/Contents/MacOS/VodianoyBase --server.port=9000'
       : './bin/VodianoyBase --server.port=9000';
+  const configPath = platform === 'win'
+    ? '%LOCALAPPDATA%\\Artel\\VodianoyBase\\pgvc-environments.json'
+    : platform === 'mac'
+      ? '~/Library/Application Support/Artel/VodianoyBase/pgvc-environments.json'
+      : '${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/pgvc-environments.json';
   return [
     `Artel VodianoyBase ${version} — portable`,
     '',
@@ -89,8 +94,10 @@ function portableReadme(version, platform) {
     '  3. Artel VodianoyBase opens http://localhost:8765 in your default browser automatically.',
     '     If it did not open, enter the address manually.',
     '',
-    'The bundled launcher uses pgvc-environments.json next to the application (the folder next to',
-    'VodianoyBase.exe on Windows, the app folder on Linux, or the folder with VodianoyBase.app on macOS).',
+    `Configuration and settings are stored per user in ${configPath} and pgvc-settings.json next to it.`,
+    'On first start, an older pgvc-environments.json or pgvc-settings.json from the current folder or the old',
+    'portable folder is moved there only when the new file does not exist yet.',
+    'Use --pgvc.environments-file=<path> to keep a custom/portable configuration file.',
     'The first start creates this file when it is missing. Keep it private: passwords are stored in plain text.',
     '',
     'Another port',
@@ -137,12 +144,6 @@ function main() {
   fs.mkdirSync(DIST, { recursive: true });
   fs.copyFileSync(jar, path.join(INPUT, path.basename(jar)));
 
-  // The config lives next to the portable application, independent of the directory from which it is started.
-  const configOption = process.platform === 'win32'
-    ? '-Dpgvc.environments-file=$APPDIR/../pgvc-environments.json'
-    : process.platform === 'darwin'
-      ? '-Dpgvc.environments-file=$APPDIR/../../../pgvc-environments.json'
-      : '-Dpgvc.environments-file=$APPDIR/../../pgvc-environments.json';
   const args = [
     '--type', 'app-image',
     '--name', 'VodianoyBase',
@@ -154,7 +155,6 @@ function main() {
     '--add-modules', MODULES,
     '--java-options', '-Dfile.encoding=UTF-8',
     '--java-options', '-Dpgvc.open-browser=true',
-    '--java-options', configOption,
   ];
   if (process.platform === 'win32') {
     // A visible console gives the user the startup log and a clear way to stop the local server.

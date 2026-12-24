@@ -1,6 +1,6 @@
 # Artel VodianoyBase — руководство пользователя и архитектора
 
-Версия 1.10.7. English version: [MANUAL_EN.md](MANUAL_EN.md). Справочник по REST API, форматам и внутренним
+Версия 1.10.8. English version: [MANUAL_EN.md](MANUAL_EN.md). Справочник по REST API, форматам и внутренним
 алгоритмам: [TECHNICAL.ru.md](TECHNICAL.ru.md).
 
 То же руководство встроено в интерфейс: кнопка **📖 Руководство** в верхней панели (работает без интернета — на
@@ -198,7 +198,7 @@ OID и attnum сравниваются **только внутри одной б
 
 ### 2.1. Первый запуск
 
-1. **Запустите приложение:** `java -jar vodianoy-base-1.10.7.jar` — браузер по умолчанию откроет
+1. **Запустите приложение:** `java -jar vodianoy-base-1.10.8.jar` — браузер по умолчанию откроет
    http://localhost:8765 автоматически (с фактическим портом из `--server.port`). Если этого не произошло, откройте
    адрес вручную. На headless-сервере автозапуск можно отключить: `--pgvc.open-browser=false`.
 2. **Добавьте окружение:** **Окружения → Добавить окружение**: имя, цвет бейджа, **Хост**, **Порт**, пользователь,
@@ -216,13 +216,21 @@ OID и attnum сравниваются **только внутри одной б
 в Windows — `VodianoyBase.exe` (окно консоли держите открытым), в Linux — `bin/VodianoyBase`, в macOS — откройте
 `VodianoyBase.app`. Java уже внутри архива; устанавливать её не нужно. Браузер откроет http://localhost:8765
 автоматически; если нет — откройте адрес вручную (порт — из `--server.port`).
-Portable-лаунчер берёт `pgvc-environments.json` рядом с приложением, а не из текущей папки запуска: в Windows — рядом с
-exe, в Linux — в корне portable-папки, в macOS — рядом с `VodianoyBase.app`. Путь можно переопределить параметром
-`--pgvc.environments-file=…`. Обычный `vodianoy-base-<версия>.jar` остаётся для машин с Java 17+. Сборки пока не
-подписаны: SmartScreen или Gatekeeper может попросить подтверждение.
+Конфигурация по умолчанию хранится в пользовательском каталоге ОС, а не рядом с jar или приложением:
+Windows — `%LOCALAPPDATA%\Artel\VodianoyBase\pgvc-environments.json` (Local, не Roaming);
+Linux — `${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/pgvc-environments.json`;
+macOS — `~/Library/Application Support/Artel/VodianoyBase/pgvc-environments.json`. Файл `pgvc-settings.json` лежит
+рядом с ним. В Linux каталог состояния/логов следует `XDG_STATE_HOME` (по умолчанию
+`~/.local/state/artel/vodianoy-base/`), а кэш — `XDG_CACHE_HOME` (по умолчанию `~/.cache/artel/vodianoy-base/`).
+Portable-сборка использует тот же путь. При первом запуске после обновления старые `pgvc-environments.json` и
+`pgvc-settings.json` из текущей папки или старой portable-папки переносятся в новый каталог, только если целевой
+файл ещё не существует; существующий файл никогда не перезаписывается. Явный параметр
+`--pgvc.environments-file=…` сохраняет кастомный/portable путь. Обычный `vodianoy-base-<версия>.jar` остаётся для
+машин с Java 17+. Сборки пока не подписаны: SmartScreen или Gatekeeper может попросить подтверждение.
 
-> **Внимание.** Подключения хранятся в `pgvc-environments.json` рядом с jar, пароли — открытым текстом. Не
-> публикуйте этот файл и не добавляйте его в Git. По умолчанию приложение слушает только `127.0.0.1`.
+> **Внимание.** Подключения и пароли хранятся в `pgvc-environments.json` открытым текстом в пользовательском
+> каталоге конфигурации. Не публикуйте этот файл и не добавляйте его в Git. По умолчанию приложение слушает только
+> `127.0.0.1`.
 
 ### 2.2. Workflow A: изменения во внешней IDE и коммит через Working Tree
 
@@ -707,7 +715,7 @@ graph TD
 | Initialize: «needs a SUPERUSER» | инициализацию выполняет суперпользователь (один раз); дальше можно работать под обычной ролью |
 | DDL не появляется в журнале | проверьте, что триггеры включены: `SELECT evtname, evtenabled FROM pg_event_trigger WHERE evtname LIKE 'pgvc%';` (`D` — выключен: `ALTER EVENT TRIGGER pgvc_ddl_trigger ENABLE;`) |
 | «Cannot connect» | JDBC URL, сеть, `pg_hba.conf`; кнопка **Проверить подключение** покажет ошибку драйвера |
-| Порт 8765 занят | `java -jar vodianoy-base-1.10.7.jar --server.port=9000` |
+| Порт 8765 занят | `java -jar vodianoy-base-1.10.8.jar --server.port=9000` |
 | Нужно открыть интерфейс с другой машины | `--server.address=0.0.0.0` (интерфейс без авторизации — только во внутренней сети) |
 
 ### 5.4. Ручное вмешательство в схему `_pgvc`

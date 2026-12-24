@@ -25,7 +25,9 @@
 
 ## Окружения
 
-Список подключений хранится в `./pgvc-environments.json` рядом с jar (файл в `.gitignore`, пароли — открытым текстом):
+Список подключений хранится в `pgvc-environments.json` в пользовательском каталоге ОС (`AppPaths`: Windows
+`%LOCALAPPDATA%\Artel\VodianoyBase\`, Linux `${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/`, macOS
+`~/Library/Application Support/Artel/VodianoyBase/`; файл в `.gitignore`, пароли — открытым текстом):
 
 ```json
 {
@@ -359,6 +361,44 @@ view, последовательности (и последовательнос�
 `upSql` ячейки приводит объект в этой базе к состоянию эталона. Окно «🌐 Матрица N баз»: выбор окружений,
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
+
+## Изменения v1.10.8
+
+**Конфигурация вынесена из проекта в пользовательский каталог ОС; старые файлы безопасно мигрируют.**
+
+- Новый `config/AppPaths` вычисляет каталоги по ОС и окружению:
+  - Windows — `%LOCALAPPDATA%\Artel\VodianoyBase\` (Local, не Roaming, поскольку внутри пароли);
+  - Linux/XDG — `${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/` для конфигурации,
+    `${XDG_STATE_HOME:-~/.local/state}/artel/vodianoy-base/` для состояния/логов,
+    `${XDG_CACHE_HOME:-~/.cache}/artel/vodianoy-base/` для кэша; относительные XDG-значения игнорируются;
+  - macOS — `~/Library/Application Support/Artel/VodianoyBase/` для конфигурации, `~/Library/Logs/Artel/VodianoyBase/`
+    и `~/Library/Caches/Artel/VodianoyBase/` для состояния и кэша.
+- `PgVcProperties.environmentsFile` теперь по умолчанию пустой (`application.yml` тоже), то есть
+  `ConfigPaths.resolve` выбирает `AppPaths.environmentsFile()`. Явный `--pgvc.environments-file=…` по-прежнему
+  используется как есть (относительный путь разрешается от рабочей директории) для кастомных/portable сценариев.
+  `pgvc.settings-file` по умолчанию — `pgvc-settings.json` рядом с разрешённым файлом окружений.
+- `LegacyConfigMigration` при старте (вызывается из конструкторов `EnvironmentManagerService` и
+  `DiffSettingsService`, синхронизированно и идемпотентно) ищет `pgvc-environments.json` и `pgvc-settings.json` в
+  старых местах: сначала в корне старого jpackage-бандла (вычисляется из `jpackage.app-path`: Windows —
+  рядом с launcher, Linux — корень `<app>/bin/..`, macOS — папка рядом с `.app`), затем в рабочей директории.
+  Каждый файл переносится только если целевой файл ещё не существует; существующий никогда не перезаписывается.
+  Копия пишется во временный файл в целевом каталоге и переименовывается без `REPLACE_EXISTING`, исходник удаляется
+  только после успешной записи; на POSIX права файла ограничиваются `rw-------`. Повторный запуск — no-op, если
+  цель уже есть.
+- `build-portable.mjs` больше не передаёт `-Dpgvc.environments-file=$APPDIR/...`: portable-сборка использует тот же
+  системный путь. `README-PORTABLE.txt` и UI-подсказка описывают новые пути и миграцию. Явный override остаётся.
+- Обновлены README, руководства, встроенная справка и CLI usage. Новые тесты: `AppPathsTest` (Windows LocalAppData
+  vs Roaming, XDG config/state/cache и fallback, macOS, blank defaults, explicit override) и
+  `LegacyConfigMigrationTest` (оба файла, отсутствие перезаписи, приоритет старого portable-корня, маппинг
+  `jpackage.app-path` для Windows/Linux/macOS).
+
+Проверено: полный Java suite — **269 тестов, 0 падений, 1 пропущен**; `tsc --noEmit`. Реальный запуск
+`vodianoy-base-1.10.8.jar` с временным `LOCALAPPDATA` и старыми файлами в cwd перенёс оба файла в
+`%LOCALAPPDATA%\Artel\VodianoyBase\` и удалил cwd-копии; запуск Windows portable из
+`VodianoyBase/VodianoyBase.exe` так же перенёс файлы из корня старого portable-бандла (через
+`jpackage.app-path`). Явный `--pgvc.environments-file=…` создал файл по указанному пути и не трогал системный
+каталог. В Linux-тестах проверены XDG_CONFIG_HOME/XDG_STATE_HOME/XDG_CACHE_HOME и fallback-пути; в Windows-тесте —
+что `APPDATA` (Roaming) не используется.
 
 ## Изменения v1.10.7
 

@@ -8,12 +8,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "pgvc")
 public class PgVcProperties {
 
-    /** JSON file with the environment list, relative to the working directory (next to the jar). */
-    private String environmentsFile = "./pgvc-environments.json";
+    /**
+     * JSON file with the environment list. Blank (the default) uses the per-user OS configuration directory resolved by
+     * {@link AppPaths}; an explicit value keeps the old custom/portable behavior and is resolved as given.
+     */
+    private String environmentsFile = "";
 
     /**
      * JSON file with the installation settings (default ignore rules of comparisons). Blank: {@code pgvc-settings.json}
-     * next to the environments file.
+     * next to the resolved environments file (including an explicitly configured environments file).
      */
     private String settingsFile = "";
 
