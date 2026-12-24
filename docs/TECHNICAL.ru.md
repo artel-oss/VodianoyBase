@@ -362,6 +362,30 @@ view, последовательности (и последовательнос�
 загрузка слепков, выбор эталона, разовые правила (с кнопкой «Сохранить по умолчанию»), фильтр «Только различия»,
 поиск; клик по отличающейся ячейке открывает различия, предупреждения и SQL (UP / обратный).
 
+## Изменения v1.10.9
+
+**macOS-сборка вынесена из блокирующего release workflow в отдельный пост-релизный поток.**
+
+- `release.yml`: из матрицы `portable` удалена macOS; собираются только Windows и Linux. `release` job публикует jar,
+  Windows/Linux portable и `artel-manifest.json` с `--platforms windows,linux,jar`, не дожидаясь macOS-раннера;
+  после публикации по-прежнему выполняется `validate-release@v1` с `require_manifest: true`.
+- Новый `.github/workflows/release-macos.yml` запускается по `workflow_run` после успешного `release` (или вручную
+  через `workflow_dispatch`). Его `plan` проверяет, что релиз существует и macOS-архив ещё не опубликован. `macos`
+  job строит jar и macOS portable, скачивает уже опубликованный `artel-manifest.json`, добавляет macOS-артефакт через
+  `build-artel-manifest.mjs --platforms macos --merge-existing …`, заливает архив + `.sha256` и обновлённый manifest
+  в тот же GitHub Release (`gh release upload --clobber`). После этого вызывается общий
+  `validate-release@v1` с `require_manifest: true`.
+- `build-artel-manifest.mjs`: параметр `--platforms` (windows/linux/macos/jar) позволяет собрать частичный manifest;
+  `--merge-existing` читает существующий manifest, сохраняет `released_at`, notes и остальные артефакты и заменяет или
+  добавляет только выбранные. Так основной релиз не требует macOS-архива, а последующий macOS-job доливает четвёртый
+  артефакт; при недоступности macOS-раннера релиз и проверка доступных ассетов уже завершены, а macOS можно
+  перезапустить/дозаполнить позже. Если macOS-ассет уже есть, `plan` не запускает сборку повторно.
+- Технически macOS-job — отдельный workflow, поэтому его многоминутная очередь/отмена не задерживает публикацию
+  основного релиза.
+
+Проверено: `node --check`, smoke-тест manifest-генератора в режимах partial (`windows,linux,jar`) и merge (`macos`),
+сохранение `released_at` существующего manifest при merge.
+
 ## Изменения v1.10.8
 
 **Конфигурация вынесена из проекта в пользовательский каталог ОС; старые файлы безопасно мигрируют.**
