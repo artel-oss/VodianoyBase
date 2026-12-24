@@ -13,7 +13,7 @@ a commit graph and moves changes between Dev, Stage, Prod and isolated customer 
 
 ### Why
 
-- **No Docker, single JAR** — `java -jar vodianoy-base-1.10.8.jar`, the UI is built in; nothing to install on the servers.
+- **No Docker, single JAR** — `java -jar vodianoy-base-1.10.9.jar`, the UI is built in; nothing to install on the servers.
 - **GitKraken-style graph** — commits of all environments in one graph, colored badges show where every database is.
 - **Captures changes from any IDE** — event triggers log the DDL of DBeaver / pgAdmin / DataGrip; a **Working Tree**
   node shows what is not committed yet, with ready UP / DOWN SQL and partial commits of selected changes. Tick changes
@@ -54,9 +54,9 @@ Requirements: **PostgreSQL 11+**, a **SUPERUSER** once per database to create th
 triggers (afterwards an ordinary role is enough). The portable bundle includes Java; the jar needs **Java 17+**.
 
 ```bash
-# download vodianoy-base-1.10.8.jar from the Releases page, or build it:
-mvn clean package                        # tests + UI -> target/vodianoy-base-1.10.8.jar
-java -jar target/vodianoy-base-1.10.8.jar     # then open http://localhost:8765
+# download vodianoy-base-1.10.9.jar from the Releases page, or build it:
+mvn clean package                        # tests + UI -> target/vodianoy-base-1.10.9.jar
+java -jar target/vodianoy-base-1.10.9.jar     # then open http://localhost:8765
 ```
 
 1. **Environments → Add environment** — host / port (or JDBC URL), user, password → **Load databases** → pick the
@@ -83,9 +83,9 @@ the target file does not exist yet; an explicit `--pgvc.environments-file=…` k
 
 GitHub Releases also contain archives with a bundled Java runtime — the machine **does not need JRE/JDK installed**:
 
-- **Windows:** `vodianoy-base-1.10.8-windows-x64.zip` → extract → run `VodianoyBase.exe` (keep the console window open);
-- **Linux:** `vodianoy-base-1.10.8-linux-x64.tar.gz` → extract → run `bin/VodianoyBase`;
-- **macOS:** `vodianoy-base-1.10.8-macos-<arch>.tar.gz` → extract → open `VodianoyBase.app`.
+- **Windows:** `vodianoy-base-1.10.9-windows-x64.zip` → extract → run `VodianoyBase.exe` (keep the console window open);
+- **Linux:** `vodianoy-base-1.10.9-linux-x64.tar.gz` → extract → run `bin/VodianoyBase`;
+- **macOS:** `vodianoy-base-1.10.9-macos-<arch>.tar.gz` → extract → open `VodianoyBase.app`.
 
 The browser opens http://localhost:8765 automatically; if it did not, open the URL manually. The portable bundle uses
 the same per-user configuration path as the regular jar; pass `--pgvc.environments-file=…` to keep a custom/portable
@@ -119,7 +119,7 @@ Artel VodianoyBase хранит историю схемы PostgreSQL **в сам
 
 ### Преимущества
 
-- **Без Docker, один JAR** — `java -jar vodianoy-base-1.10.8.jar`, интерфейс встроен; на серверы ничего не ставится.
+- **Без Docker, один JAR** — `java -jar vodianoy-base-1.10.9.jar`, интерфейс встроен; на серверы ничего не ставится.
 - **Граф в стиле GitKraken** — коммиты всех окружений в одном графе, цветные бейджи показывают, где каждая база.
 - **Изменения из любой IDE** — event triggers записывают DDL из DBeaver / pgAdmin / DataGrip; узел **Working Tree**
   показывает незакоммиченное с готовыми UP / DOWN SQL и позволяет закоммитить только выбранные изменения. Галочки
@@ -159,9 +159,9 @@ Artel VodianoyBase хранит историю схемы PostgreSQL **в сам
 достаточно обычной роли). В portable-сборке Java уже есть; обычному jar нужна **Java 17+**.
 
 ```bash
-# скачайте vodianoy-base-1.10.8.jar со страницы Releases или соберите:
-mvn clean package                        # тесты + интерфейс -> target/vodianoy-base-1.10.8.jar
-java -jar target/vodianoy-base-1.10.8.jar     # затем откройте http://localhost:8765
+# скачайте vodianoy-base-1.10.9.jar со страницы Releases или соберите:
+mvn clean package                        # тесты + интерфейс -> target/vodianoy-base-1.10.9.jar
+java -jar target/vodianoy-base-1.10.9.jar     # затем откройте http://localhost:8765
 ```
 
 1. **Окружения → Добавить окружение** — хост / порт (или JDBC URL), пользователь, пароль → **Загрузить список БД** →
@@ -188,10 +188,10 @@ java -jar target/vodianoy-base-1.10.8.jar     # затем откройте http
 
 В GitHub Releases также лежат архивы со встроенной Java — на машине **не нужно устанавливать JRE/JDK**:
 
-- **Windows:** `vodianoy-base-1.10.8-windows-x64.zip` → распакуйте → запустите `VodianoyBase.exe` (окно консоли не
+- **Windows:** `vodianoy-base-1.10.9-windows-x64.zip` → распакуйте → запустите `VodianoyBase.exe` (окно консоли не
   закрывайте);
-- **Linux:** `vodianoy-base-1.10.8-linux-x64.tar.gz` → распакуйте → запустите `bin/VodianoyBase`;
-- **macOS:** `vodianoy-base-1.10.8-macos-<arch>.tar.gz` → распакуйте → откройте `VodianoyBase.app`.
+- **Linux:** `vodianoy-base-1.10.9-linux-x64.tar.gz` → распакуйте → запустите `bin/VodianoyBase`;
+- **macOS:** `vodianoy-base-1.10.9-macos-<arch>.tar.gz` → распакуйте → откройте `VodianoyBase.app`.
 
 Браузер откроет http://localhost:8765 автоматически; если этого не произошло, откройте адрес вручную. Portable-сборка
 использует тот же пользовательский путь конфигурации, что и обычный jar; для кастомного/portable файла передайте
