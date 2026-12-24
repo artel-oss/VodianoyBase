@@ -23,7 +23,8 @@ server:
 pgvc:
   # filled in by Maven resource filtering (spring-boot-starter-parent, @...@ delimiters)
   version: '@project.version@'
-  environments-file: ./pgvc-environments.json
+  # blank: per-user OS config directory (see AppPaths); set a path for custom/portable scenarios
+  environments-file: ""
   # blank: pgvc-settings.json next to the environments file
   settings-file: ""
   connect-timeout-seconds: 5

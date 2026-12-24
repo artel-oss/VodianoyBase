@@ -66,9 +66,18 @@ java -jar target/vodianoy-base-1.10.7.jar     # then open http://localhost:8765
 
 The build needs network access for Maven and npm (the frontend-maven-plugin downloads Node itself). Tests against a
 real database run when `PGVC_TEST_JDBC_URL` is set. Options: `--server.port=…`, `--server.address=…` (default
-`127.0.0.1`), `--pgvc.environments-file=…` (connections, passwords in plain text — keep it private),
+`127.0.0.1`), `--pgvc.environments-file=…` (explicit custom path; connections and passwords are stored in plain text),
 `--pgvc.open-browser=false` (disable opening the browser on a headless server). On a normal desktop start the default
 browser opens the UI URL automatically, using the actual port.
+
+The environments file is per user, not in the working directory by default: Windows
+`%LOCALAPPDATA%\Artel\VodianoyBase\pgvc-environments.json`, Linux
+`${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/pgvc-environments.json`, macOS
+`~/Library/Application Support/Artel/VodianoyBase/pgvc-environments.json`. `pgvc-settings.json` is stored next to it.
+On Linux the state/log directory follows `XDG_STATE_HOME` (`~/.local/state/artel/vodianoy-base/` by default) and the
+cache directory follows `XDG_CACHE_HOME` (`~/.cache/artel/vodianoy-base/` by default). On first start after the
+upgrade, old files from the working directory or the old portable folder are moved to the per-user directory only if
+the target file does not exist yet; an explicit `--pgvc.environments-file=…` keeps the custom/portable location.
 
 ### Portable bundle (no Java needed)
 
@@ -78,12 +87,12 @@ GitHub Releases also contain archives with a bundled Java runtime — the machin
 - **Linux:** `vodianoy-base-1.10.7-linux-x64.tar.gz` → extract → run `bin/VodianoyBase`;
 - **macOS:** `vodianoy-base-1.10.7-macos-<arch>.tar.gz` → extract → open `VodianoyBase.app`.
 
-The browser opens http://localhost:8765 automatically; if it did not, open the URL manually. The portable launcher keeps `pgvc-environments.json` next to the application
-(the folder next to the exe on Windows, the app folder on Linux, the folder with the app on macOS) independently of
-the directory it was started from; pass `--pgvc.environments-file=…` to override it. The regular jar remains available
-for machines with Java 17+. The bundles are not code-signed yet: Windows SmartScreen / macOS Gatekeeper may ask for
-confirmation. To build a bundle locally (needs JDK 17+ with `jpackage`): `mvn -DskipTests package` then
-`node .github/scripts/build-portable.mjs`.
+The browser opens http://localhost:8765 automatically; if it did not, open the URL manually. The portable bundle uses
+the same per-user configuration path as the regular jar; pass `--pgvc.environments-file=…` to keep a custom/portable
+file. An old `pgvc-environments.json` / `pgvc-settings.json` next to the old portable launcher is migrated on first
+start if the new target does not exist. The regular jar remains available for machines with Java 17+. The bundles are
+not code-signed yet: Windows SmartScreen / macOS Gatekeeper may ask for confirmation. To build a bundle locally (needs
+JDK 17+ with `jpackage`): `mvn -DskipTests package` then `node .github/scripts/build-portable.mjs`.
 
 Every release also ships `artel-manifest.json` with the artifact URLs, sizes and SHA-256 digests for Artel Launcher,
 plus a `.sha256` file next to every download.
@@ -162,9 +171,18 @@ java -jar target/vodianoy-base-1.10.7.jar     # затем откройте http
 
 Для сборки нужен доступ к Maven и npm (frontend-maven-plugin сам скачивает Node). Тесты на реальной базе
 выполняются, если задан `PGVC_TEST_JDBC_URL`. Параметры: `--server.port=…`, `--server.address=…` (по умолчанию
-`127.0.0.1`), `--pgvc.environments-file=…` (подключения, пароли открытым текстом — не публикуйте файл),
+`127.0.0.1`), `--pgvc.environments-file=…` (явный кастомный путь; подключения и пароли хранятся открытым текстом),
 `--pgvc.open-browser=false` (не открывать браузер на headless-сервере). При обычном запуске на рабочем столе
 браузер по умолчанию сам открывает URL интерфейса с фактическим портом.
+
+Файл окружений хранится у пользователя, а не в рабочей папке по умолчанию: Windows
+`%LOCALAPPDATA%\Artel\VodianoyBase\pgvc-environments.json`, Linux
+`${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/pgvc-environments.json`, macOS
+`~/Library/Application Support/Artel/VodianoyBase/pgvc-environments.json`. `pgvc-settings.json` лежит рядом с ним.
+В Linux каталог состояния/логов следует `XDG_STATE_HOME` (по умолчанию `~/.local/state/artel/vodianoy-base/`), а
+кэш — `XDG_CACHE_HOME` (по умолчанию `~/.cache/artel/vodianoy-base/`). При первом запуске после обновления старые
+файлы из рабочей папки или старой portable-папки переносятся в пользовательский каталог, только если целевого файла
+ещё нет; явный `--pgvc.environments-file=…` сохраняет кастомный/portable путь.
 
 ### Portable-сборка (Java не нужна)
 
@@ -175,11 +193,12 @@ java -jar target/vodianoy-base-1.10.7.jar     # затем откройте http
 - **Linux:** `vodianoy-base-1.10.7-linux-x64.tar.gz` → распакуйте → запустите `bin/VodianoyBase`;
 - **macOS:** `vodianoy-base-1.10.7-macos-<arch>.tar.gz` → распакуйте → откройте `VodianoyBase.app`.
 
-Браузер откроет http://localhost:8765 автоматически; если этого не произошло, откройте адрес вручную. Portable-лаунчер хранит `pgvc-environments.json` рядом с приложением (рядом с
-exe в Windows, в папке приложения в Linux, рядом с приложением в macOS) независимо от папки запуска; путь можно
-переопределить `--pgvc.environments-file=…`. Обычный jar остаётся для машин с Java 17+. Сборки пока не подписаны
-кодом: SmartScreen / Gatekeeper может попросить подтверждение. Чтобы собрать portable-версию локально (нужен JDK 17+
-с `jpackage`): `mvn -DskipTests package`, затем `node .github/scripts/build-portable.mjs`.
+Браузер откроет http://localhost:8765 автоматически; если этого не произошло, откройте адрес вручную. Portable-сборка
+использует тот же пользовательский путь конфигурации, что и обычный jar; для кастомного/portable файла передайте
+`--pgvc.environments-file=…`. Старые `pgvc-environments.json` / `pgvc-settings.json` рядом со старым portable-лаунчером
+переносятся при первом запуске, если нового файла ещё нет. Обычный jar остаётся для машин с Java 17+. Сборки пока не
+подписаны кодом: SmartScreen / Gatekeeper может попросить подтверждение. Чтобы собрать portable-версию локально
+(нужен JDK 17+ с `jpackage`): `mvn -DskipTests package`, затем `node .github/scripts/build-portable.mjs`.
 
 Каждый релиз также содержит `artel-manifest.json` с URL, размерами и SHA-256 артефактов для Artel Launcher и файл
 `.sha256` рядом с каждой загрузкой.

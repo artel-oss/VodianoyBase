@@ -1,6 +1,8 @@
 package com.vodianoy.pgvc.settings;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vodianoy.pgvc.config.ConfigPaths;
+import com.vodianoy.pgvc.config.LegacyConfigMigration;
 import com.vodianoy.pgvc.config.PgVcProperties;
 import com.vodianoy.pgvc.diff.DiffIgnoreRules;
 import lombok.extern.slf4j.Slf4j;
@@ -28,11 +30,9 @@ public class DiffSettingsService {
     private PgVcSettings settings;
 
     public DiffSettingsService(PgVcProperties properties, ObjectMapper objectMapper) {
-        String configured = properties.getSettingsFile();
-        Path environments = Path.of(properties.getEnvironmentsFile()).toAbsolutePath().normalize();
-        this.file = configured == null || configured.isBlank()
-                ? environments.resolveSibling("pgvc-settings.json")
-                : Path.of(configured).toAbsolutePath().normalize();
+        ConfigPaths paths = ConfigPaths.resolve(properties);
+        LegacyConfigMigration.migrateIfNeeded(paths);
+        this.file = paths.settingsFile();
         this.objectMapper = objectMapper;
         this.settings = load();
     }
