@@ -216,13 +216,21 @@ OID и attnum сравниваются **только внутри одной б
 в Windows — `VodianoyBase.exe` (окно консоли держите открытым), в Linux — `bin/VodianoyBase`, в macOS — откройте
 `VodianoyBase.app`. Java уже внутри архива; устанавливать её не нужно. Браузер откроет http://localhost:8765
 автоматически; если нет — откройте адрес вручную (порт — из `--server.port`).
-Portable-лаунчер берёт `pgvc-environments.json` рядом с приложением, а не из текущей папки запуска: в Windows — рядом с
-exe, в Linux — в корне portable-папки, в macOS — рядом с `VodianoyBase.app`. Путь можно переопределить параметром
-`--pgvc.environments-file=…`. Обычный `vodianoy-base-<версия>.jar` остаётся для машин с Java 17+. Сборки пока не
-подписаны: SmartScreen или Gatekeeper может попросить подтверждение.
+Конфигурация по умолчанию хранится в пользовательском каталоге ОС, а не рядом с jar или приложением:
+Windows — `%LOCALAPPDATA%\Artel\VodianoyBase\pgvc-environments.json` (Local, не Roaming);
+Linux — `${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/pgvc-environments.json`;
+macOS — `~/Library/Application Support/Artel/VodianoyBase/pgvc-environments.json`. Файл `pgvc-settings.json` лежит
+рядом с ним. В Linux каталог состояния/логов следует `XDG_STATE_HOME` (по умолчанию
+`~/.local/state/artel/vodianoy-base/`), а кэш — `XDG_CACHE_HOME` (по умолчанию `~/.cache/artel/vodianoy-base/`).
+Portable-сборка использует тот же путь. При первом запуске после обновления старые `pgvc-environments.json` и
+`pgvc-settings.json` из текущей папки или старой portable-папки переносятся в новый каталог, только если целевой
+файл ещё не существует; существующий файл никогда не перезаписывается. Явный параметр
+`--pgvc.environments-file=…` сохраняет кастомный/portable путь. Обычный `vodianoy-base-<версия>.jar` остаётся для
+машин с Java 17+. Сборки пока не подписаны: SmartScreen или Gatekeeper может попросить подтверждение.
 
-> **Внимание.** Подключения хранятся в `pgvc-environments.json` рядом с jar, пароли — открытым текстом. Не
-> публикуйте этот файл и не добавляйте его в Git. По умолчанию приложение слушает только `127.0.0.1`.
+> **Внимание.** Подключения и пароли хранятся в `pgvc-environments.json` открытым текстом в пользовательском
+> каталоге конфигурации. Не публикуйте этот файл и не добавляйте его в Git. По умолчанию приложение слушает только
+> `127.0.0.1`.
 
 ### 2.2. Workflow A: изменения во внешней IDE и коммит через Working Tree
 

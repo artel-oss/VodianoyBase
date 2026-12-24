@@ -3,6 +3,8 @@ package com.vodianoy.pgvc.environment;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vodianoy.pgvc.common.ApiException;
+import com.vodianoy.pgvc.config.ConfigPaths;
+import com.vodianoy.pgvc.config.LegacyConfigMigration;
 import com.vodianoy.pgvc.config.PgVcProperties;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -93,7 +95,9 @@ public class EnvironmentManagerService implements DisposableBean {
     public EnvironmentManagerService(PgVcProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
-        this.file = Path.of(properties.getEnvironmentsFile()).toAbsolutePath().normalize();
+        ConfigPaths paths = ConfigPaths.resolve(properties);
+        LegacyConfigMigration.migrateIfNeeded(paths);
+        this.file = paths.environmentsFile();
         boolean existed = Files.exists(file);
         this.state = load();
         if (existed && normalizedLoadChanged) {

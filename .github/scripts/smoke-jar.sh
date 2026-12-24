@@ -4,7 +4,7 @@ set -euo pipefail
 workdir=$(mktemp -d)
 cp target/vodianoy-base-*.jar "$workdir/vodianoy-base.jar"
 cd "$workdir"
-java -jar vodianoy-base.jar --server.port=18765 > app.log 2>&1 &
+java -jar vodianoy-base.jar --server.port=18765 --pgvc.environments-file="$workdir/pgvc-environments.json" > app.log 2>&1 &
 pid=$!
 trap 'kill $pid 2>/dev/null || true' EXIT
 
@@ -23,7 +23,7 @@ curl -sf -X POST http://127.0.0.1:18765/api/environments -H 'Content-Type: appli
   -d "{\"name\":\"Smoke\",\"jdbcUrl\":\"$PGVC_TEST_JDBC_URL\",\"username\":\"$PGVC_TEST_USER\",\"password\":\"$PGVC_TEST_PASSWORD\"}" > /dev/null
 curl -sf -X POST http://127.0.0.1:18765/api/environments/smoke/test | grep -q '"success":true' && result+=("connection test ok")
 curl -sf -X POST http://127.0.0.1:18765/api/environments/smoke/pgvc/initialize | grep -q '"initialized":true' && result+=("_pgvc initialized via API")
-[ -f pgvc-environments.json ] && grep -q '"activeEnvironmentId" : "smoke"' pgvc-environments.json && result+=("pgvc-environments.json written next to the jar")
+[ -f "$workdir/pgvc-environments.json" ] && grep -q '"activeEnvironmentId" : "smoke"' "$workdir/pgvc-environments.json" && result+=("pgvc-environments.json written to explicit path")
 
 printf '%s\n' "${result[@]}"
 if [ ${#result[@]} -ne 5 ]; then

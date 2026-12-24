@@ -215,13 +215,21 @@ commits of another project never appear in the graph and are not required for op
 Windows — `VodianoyBase.exe` (keep the console window open), Linux — `bin/VodianoyBase`, macOS — open
 `VodianoyBase.app`. Java is bundled, nothing needs to be installed. The browser opens http://localhost:8765
 automatically; if not, open the address manually (the port comes from `--server.port`).
-The portable launcher keeps `pgvc-environments.json` next to the application, not in the directory it was started from:
-next to the exe on Windows, in the root of the portable folder on Linux, next to `VodianoyBase.app` on macOS. Override
-it with `--pgvc.environments-file=…`. The regular `vodianoy-base-<version>.jar` remains for machines with Java 17+. The
-bundles are not code-signed yet: SmartScreen or Gatekeeper may ask for confirmation.
+Configuration is stored per user, not next to the jar or application by default: Windows —
+`%LOCALAPPDATA%\Artel\VodianoyBase\pgvc-environments.json` (Local, explicitly not Roaming); Linux —
+`${XDG_CONFIG_HOME:-~/.config}/artel/vodianoy-base/pgvc-environments.json`; macOS —
+`~/Library/Application Support/Artel/VodianoyBase/pgvc-environments.json`. `pgvc-settings.json` lives next to it. On
+Linux state/logs follow `XDG_STATE_HOME` (`~/.local/state/artel/vodianoy-base/` by default) and cache follows
+`XDG_CACHE_HOME` (`~/.cache/artel/vodianoy-base/` by default). The portable bundle uses the same path. On first start
+after the upgrade, old `pgvc-environments.json` and `pgvc-settings.json` from the current folder or the old portable
+folder are moved to the new directory only if the target does not exist yet; an existing file is never overwritten.
+An explicit `--pgvc.environments-file=…` keeps a custom/portable path. The regular `vodianoy-base-<version>.jar`
+remains for machines with Java 17+. The bundles are not code-signed yet: SmartScreen or Gatekeeper may ask for
+confirmation.
 
-> **Warning.** Connections are stored in `pgvc-environments.json` next to the jar, passwords in plain text. Do not
-> publish this file or add it to Git. By default the application listens on `127.0.0.1` only.
+> **Warning.** Connections and passwords are stored in `pgvc-environments.json` as plain text in the per-user
+> configuration directory. Do not publish this file or add it to Git. By default the application listens on
+> `127.0.0.1` only.
 
 ### 2.2. Workflow A: changes in an external IDE, committed through the Working Tree
 
