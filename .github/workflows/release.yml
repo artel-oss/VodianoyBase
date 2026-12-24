@@ -7,8 +7,9 @@ name: release
 #  - manual run (workflow_dispatch): same as push to main.
 #
 # The release contains the cross-platform jar (Java 17+ required), its SHA-256, and portable bundles with a bundled
-# Java runtime for Windows, Linux and macOS (no JRE install needed). jpackage can only build for its host OS, so the
-# portable bundles are built in a matrix and attached only after all of them succeeded. The jar is built last on Linux.
+# Java runtime for Windows and Linux (no JRE install needed). macOS is built by the separate release-macos.yml workflow
+# after this workflow succeeds and merged into artel-manifest.json there, so a busy macOS runner cannot delay release.
+# jpackage can only build for its host OS: Windows and Linux bundles are built in the release matrix, jar on Linux.
 on:
   push:
     branches: [main]
@@ -77,8 +78,6 @@ jobs:
             platform: windows
           - os: ubuntu-latest
             platform: linux
-          - os: macos-latest
-            platform: macos
     steps:
       - uses: actions/checkout@v5
 
@@ -152,7 +151,7 @@ jobs:
           cp "${portable[@]}" target/release-assets/
           node .github/scripts/build-artel-manifest.mjs \
             --version "$VERSION" --tag "$TAG" --release-dir target/release-assets \
-            --notes-file ".github/release/$TAG.md"
+            --notes-file ".github/release/$TAG.md" --platforms windows,linux,jar
 
       - name: Publish release
         run: |
