@@ -1,0 +1,6 @@
+step 17n-partial-commit: locator.click: Timeout 30000ms exceeded.
+step 19-ru-sync: locator.waitFor: Timeout 15000ms exceeded.
+step 20-ru-server-error: locator.click: Timeout 30000ms exceeded.
+step 20b-ru-matrix: locator.click: Timeout 30000ms exceeded.
+step 20c-ru-docs: locator.click: Timeout 30000ms exceeded.
+step 20d-ru-context-menu: locator.click: Timeout 30000ms exceeded.

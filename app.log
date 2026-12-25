@@ -1,0 +1,54 @@
+2026-12-25T04:33:28.952Z  INFO 5201 --- [Artel VodianoyBase] [           main] c.vodianoy.pgvc.VodianoyBaseApplication  : Starting VodianoyBaseApplication v1.10.10 using Java 17.0.21.1 with PID 5201 (/tmp/tmp.Z3Bewn9dqZ/vodianoy-base.jar started by runner in /tmp/tmp.Z3Bewn9dqZ)
+2026-12-25T04:33:28.959Z  INFO 5201 --- [Artel VodianoyBase] [           main] c.vodianoy.pgvc.VodianoyBaseApplication  : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T04:33:29.767Z  INFO 5201 --- [Artel VodianoyBase] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 18766 (http)
+2026-12-25T04:33:29.871Z  INFO 5201 --- [Artel VodianoyBase] [           main] c.v.p.e.EnvironmentManagerService        : Environments file: /tmp/tmp.Z3Bewn9dqZ/pgvc-environments.json (0 environment(s))
+2026-12-25T04:33:30.126Z  INFO 5201 --- [Artel VodianoyBase] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 18766 (http) with context path '/'
+2026-12-25T04:33:30.140Z  INFO 5201 --- [Artel VodianoyBase] [           main] c.vodianoy.pgvc.VodianoyBaseApplication  : Started VodianoyBaseApplication in 1.58 seconds (process running for 1.95)
+2026-12-25T04:33:30.143Z  INFO 5201 --- [Artel VodianoyBase] [           main] c.vodianoy.pgvc.config.BrowserLauncher   : Artel VodianoyBase UI: http://localhost:18766/
+2026-12-25T04:33:30.156Z  INFO 5201 --- [Artel VodianoyBase] [           main] c.vodianoy.pgvc.config.BrowserLauncher   : Opened http://localhost:18766/ with the OS default browser
+2026-12-25T04:33:30.364Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-2] c.v.p.e.EnvironmentManagerService        : Environment added: Dev (dev)
+2026-12-25T04:33:30.376Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-3] c.v.p.e.EnvironmentManagerService        : Environment added: Stage (stage)
+2026-12-25T04:33:30.383Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-4] c.v.p.e.EnvironmentManagerService        : Environment added: Prod (prod)
+2026-12-25T04:33:30.389Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-5] c.v.p.e.EnvironmentManagerService        : Environment added: QA (qa)
+2026-12-25T04:33:30.395Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-6] c.v.p.e.EnvironmentManagerService        : Environment added: Customer (customer)
+2026-12-25T04:33:30.593Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-7] c.v.pgvc.storage.PgVcStorageService      : Version control initialized in environment dev
+2026-12-25T04:33:30.742Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-9] c.v.pgvc.vcs.VersionControlService       : Committed 7d527319c2 on dev: Baseline: sales, billing and partitioned events
+2026-12-25T04:33:30.802Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-1] c.v.pgvc.storage.PgVcStorageService      : Version control initialized in environment prod
+2026-12-25T04:33:30.920Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-1] c.v.pgvc.vcs.VersionControlService       : Pushed 1 commit(s) dev -> prod: HEAD <none> -> 7d527319c2
+2026-12-25T04:33:30.957Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-3] c.v.pgvc.storage.PgVcStorageService      : Version control initialized in environment qa
+2026-12-25T04:33:31.010Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-5] c.v.pgvc.vcs.VersionControlService       : Committed ff6b5cd6b2 on qa: QA baseline
+2026-12-25T04:33:31.092Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-7] c.v.pgvc.vcs.VersionControlService       : Executed and committed 8e437f2884 on dev in 2 ms: Add customer notes
+2026-12-25T04:33:31.154Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-8] c.v.pgvc.vcs.VersionControlService       : Executed and committed 1841994b2d on dev in 0 ms: Index notes by customer
+2026-12-25T04:33:31.186Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-9] c.v.pgvc.storage.PgVcStorageService      : Version control initialized in environment stage
+2026-12-25T04:33:31.275Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-9] c.v.pgvc.vcs.VersionControlService       : Pushed 3 commit(s) dev -> stage: HEAD <none> -> 1841994b2d
+2026-12-25T04:33:31.337Z  INFO 5201 --- [Artel VodianoyBase] [1-18766-exec-10] c.v.pgvc.vcs.VersionControlService       : Executed and committed a6e3f294b8 on dev in 3 ms: Add February partition
+2026-12-25T04:33:31.401Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-1] c.v.pgvc.vcs.VersionControlService       : Executed and committed 43ae090dc8 on prod in 2 ms: Prod hotfix: index orders by status
+2026-12-25T04:34:27.084Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-4] c.v.pgvc.vcs.VersionControlService       : Discarded 1 of 3 uncommitted change(s) in dev (2 left, 1 audit entries removed)
+2026-12-25T04:34:32.363Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-1] c.v.pgvc.vcs.VersionControlService       : Committed 173d318039 on dev: Customer phone, rename note to remark
+2026-12-25T04:34:33.467Z  INFO 5201 --- [Artel VodianoyBase] [1-18766-exec-10] c.v.pgvc.vcs.VersionControlService       : Pushed 2 commit(s) dev -> stage: HEAD 1841994b2d -> 173d318039
+2026-12-25T04:34:34.702Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-7] c.v.pgvc.vcs.VersionControlService       : Executed and committed ccfdfda7ad on dev in 4 ms: Add coupons
+2026-12-25T04:34:40.408Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-1] c.v.pgvc.vcs.VersionControlService       : Rolled back dev from ccfdfda7ad to 1841994b2d
+2026-12-25T04:34:43.249Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-3] c.v.pgvc.vcs.VersionControlService       : Merged dev into qa as 893c185f47 (parents ff6b5cd6b2 + 7d527319c2, 1 source commit(s) imported)
+2026-12-25T04:34:49.556Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-7] c.v.pgvc.vcs.CommitDeletionService       : Deleted 1 commit(s) (BRANCH ccfdfda7ad) from {dev=1}
+2026-12-25T04:34:54.762Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-8] c.v.pgvc.storage.PgVcStorageService      : Version control initialized in environment customer
+2026-12-25T04:34:54.806Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-8] c.v.pgvc.vcs.VersionControlService       : Executed and committed dfdbd892ff on customer in 4 ms: Sync with external snapshot [1841994]
+2026-12-25T04:34:54.806Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-8] c.v.pgvc.snapshot.SnapshotSyncService    : Applied external snapshot 1841994 to customer: commit dfdbd89
+2026-12-25T04:34:59.317Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-9] c.v.pgvc.vcs.VersionControlService       : Dry-run on dev: 1 step(s) in 56 ms, 1 change(s), rolled back
+2026-12-25T04:35:00.356Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-2] c.v.pgvc.vcs.VersionControlService       : Executed 1 steps and committed 8e674c1984 on dev in 88 ms: Index ledger by account (zero-downtime)
+2026-12-25T04:35:01.371Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-2] c.v.pgvc.matrix.MatrixCompareService     : Matrix of 6 databases (baseline Dev): 22 objects, 6 differ
+2026-12-25T04:35:03.173Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-8] c.v.pgvc.matrix.MatrixCompareService     : Matrix of 6 databases (baseline Dev): 21 objects, 5 differ
+2026-12-25T04:35:04.683Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-6] c.v.pgvc.settings.DiffSettingsService    : Default ignore rules saved: ignored: tablespaces; owners & grants; objects customer_only
+2026-12-25T04:35:06.330Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-5] c.v.pgvc.settings.DiffSettingsService    : Default ignore rules saved: ignored: tablespaces; owners & grants
+2026-12-25T04:35:06.477Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-6] c.v.pgvc.refdata.ReferenceDataService    : dev: sales.customers is tracked as reference data (0 rows)
+2026-12-25T04:35:08.259Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-2] c.v.p.g.GitDirectoryExporterService      : Git export of dev @ 8e674c1: 28 files
+2026-12-25T04:35:09.758Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-3] c.v.p.g.GitDirectoryExporterService      : Git export of dev @ 8e674c1: 28 files
+2026-12-25T04:35:09.761Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-3] c.v.p.g.GitDirectoryExporterService      : Git export of dev written to /tmp/ui-artifacts/git-export: 28 written, 0 unchanged, 0 deleted
+2026-12-25T04:35:13.261Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-4] c.v.pgvc.vcs.VersionControlService       : Executed and committed 1adace4fc1 on dev in 14 ms: Lost demo table
+2026-12-25T04:35:15.880Z  INFO 5201 --- [Artel VodianoyBase] [1-18766-exec-10] c.v.pgvc.vcs.VersionControlService       : Discarded 1 of 1 uncommitted change(s) in dev (0 left, 2 audit entries removed)
+2026-12-25T04:35:15.913Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-9] c.v.pgvc.vcs.VersionControlService       : Executed and committed fc814c9bfc on dev in 1 ms: Revert demo: notes archive
+2026-12-25T04:35:20.968Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-9] c.v.pgvc.vcs.VersionControlService       : Executed and committed 3f6d99a005 on dev in 0 ms: Revert "Revert demo: notes archive"
+2026-12-25T04:35:20.969Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-9] c.v.pgvc.vcs.VersionControlService       : Reverted fc814c9bfc on dev with commit 3f6d99a005
+2026-12-25T04:35:22.784Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-7] c.v.pgvc.vcs.VersionControlService       : Executed and committed 27db9c7d7e on dev in 1 ms: Zero-downtime demo table
+2026-12-25T04:35:26.756Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-7] c.v.pgvc.vcs.VersionControlService       : Discarded 1 of 1 uncommitted change(s) in dev (0 left, 2 audit entries removed)
+2026-12-25T04:35:30.320Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-8] c.v.pgvc.vcs.VersionControlService       : Quick fix CROSS_SCHEMA_SEQUENCE applied to test.items.id in dev
+2026-12-25T04:36:08.612Z  INFO 5201 --- [Artel VodianoyBase] [.1-18766-exec-7] c.v.pgvc.vcs.VersionControlService       : Executed and committed 3787fd3dae on dev in 0 ms: Commit grouping demo

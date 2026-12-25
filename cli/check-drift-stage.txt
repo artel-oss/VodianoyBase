@@ -1,0 +1,2 @@
+OK: Stage (stage) matches HEAD 173d318: no schema drift.
+exit=0
