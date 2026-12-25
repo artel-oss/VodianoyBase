@@ -121,24 +121,37 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
   // If a link / merge is needed, this is a different operation, not a push: the whole modal switches to it
   // (title, subtitle, body and footer) instead of showing an extra link dialog inside the sync dialog.
   const linkMode = linkable === true && comparison !== null;
-  const mergeMode = linkMode && !!comparison?.targetHead;
+
+  if (linkMode && comparison) {
+    return (
+      <LinkDialog
+        key={`${source}>${target}:${comparison.sourceHead}:${comparison.targetHead}`}
+        comparison={comparison}
+        history={history}
+        sourceName={sourceName}
+        targetName={targetName}
+        sources={sources}
+        targets={targets}
+        source={source}
+        target={target}
+        onSourceChange={setSource}
+        onTargetChange={setTarget}
+        onClose={onClose}
+        onLinked={(r) => {
+          onLinked(r);
+          setReload((n) => n + 1);
+        }}
+      />
+    );
+  }
 
   return (
     <Modal
-      title={linkMode
-        ? t(mergeMode ? 'link.mergeTitle' : 'link.title', { target: targetName, source: sourceName })
-        : t('sync.title')}
-      subtitle={linkMode ? t(mergeMode ? 'link.mergeSubtitle' : 'link.dialogSubtitle') : t('sync.subtitle')}
+      title={t('sync.title')}
+      subtitle={t('sync.subtitle')}
       onClose={onClose}
       width="max-w-4xl"
-      footer={linkMode ? (
-        <>
-          <span className="flex-1" />
-          <button className="btn" onClick={onClose}>
-            {t('common.close')}
-          </button>
-        </>
-      ) : (
+      footer={
         <>
           <label className="flex items-center gap-2 text-xs text-gray-400">
             <input type="checkbox" checked={allowDirty} onChange={(e) => setAllowDirty(e.target.checked)} />
@@ -156,10 +169,10 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
             <Send size={14} /> {busy ? t('sync.pushing') : tn('plural.pushCommits', pushing.length)}
           </button>
         </>
-      )}
+      }
     >
       <div className="flex flex-col gap-4">
-        <div className={`grid ${linkMode ? 'grid-cols-[1fr_auto_1fr]' : 'grid-cols-[1fr_auto_1fr_1fr]'} items-end gap-3`}>
+        <div className="grid grid-cols-[1fr_auto_1fr_1fr] items-end gap-3">
           <label>
             <span className="label">{t('sync.from')}</span>
             <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
@@ -182,7 +195,7 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
               ))}
             </select>
           </label>
-          <label className={linkMode ? 'hidden' : undefined}>
+          <label>
             <span className="label">{t('sync.upTo')}</span>
             <select className="input" value={tip} onChange={(e) => setTip(e.target.value)} disabled={!pushable}>
               <option value="">{t('sync.sourceHead')}</option>
@@ -199,20 +212,7 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
 
         {error && <p className="rounded-md border border-red-800 bg-red-950/40 px-3 py-2 text-red-200">{error}</p>}
         {!comparison && !error && <p className="text-gray-500">{t('sync.comparing')}</p>}
-        {comparison && linkMode && (
-          <LinkPanel
-            key={`${source}>${target}:${comparison.sourceHead}:${comparison.targetHead}`}
-            comparison={comparison}
-            history={history}
-            sourceName={sourceName}
-            targetName={targetName}
-            onLinked={(r) => {
-              onLinked(r);
-              setReload((n) => n + 1);
-            }}
-          />
-        )}
-        {comparison && !linkMode && relation && (
+        {comparison && relation && (
           <>
             <div className="rounded-md border border-kraken-line bg-kraken-bg px-3 py-2.5">
               <div className="flex items-center gap-2">
@@ -257,17 +257,37 @@ export function SyncModal({ graph, defaultSource, defaultTip, onDone, onLinked, 
   );
 }
 
-interface LinkPanelProps {
+interface LinkDialogProps {
   comparison: EnvironmentComparison;
   /** source history, newest first */
   history: { hash: string; message: string }[];
   sourceName: string;
   targetName: string;
+  sources: { id: string; name: string }[];
+  targets: { id: string; name: string; reachable: boolean }[];
+  source: string;
+  target: string;
+  onSourceChange: (id: string) => void;
+  onTargetChange: (id: string) => void;
+  onClose: () => void;
   onLinked: (result: LinkResult) => void;
 }
 
 /** Baseline / merge: connect the target to the source history without running SQL; diverged lines get a merge commit. */
-function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: LinkPanelProps) {
+function LinkDialog({
+  comparison,
+  history,
+  sourceName,
+  targetName,
+  sources,
+  targets,
+  source,
+  target,
+  onSourceChange,
+  onTargetChange,
+  onClose,
+  onLinked,
+}: LinkDialogProps) {
   const toast = useToast();
   const { t, tn, rich } = useI18n();
   const match = comparison.matchingCommit;
@@ -324,9 +344,55 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
     }
   }
 
+  const actionLabel = busy
+    ? t(merge ? 'link.merging' : 'link.linking')
+    : merge
+      ? t('link.mergeButton', { target: targetName, hash: shortHash(commit) })
+      : t('link.button', { hash: shortHash(commit) });
+
   return (
-    <div>
-      <p className="text-gray-300">
+    <Modal
+      title={t(merge ? 'link.mergeTitle' : 'link.title', { target: targetName, source: sourceName })}
+      subtitle={t(merge ? 'link.mergeSubtitle' : 'link.dialogSubtitle')}
+      onClose={onClose}
+      width="max-w-4xl"
+      hideClose
+      footer={
+        <>
+          <span className="flex-1" />
+          <button className="btn btn-primary" disabled={busy || !commit} onClick={() => void link()}>
+            <Link2 size={14} /> {actionLabel}
+          </button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
+          <label>
+            <span className="label">{t('sync.from')}</span>
+            <select className="input" value={source} onChange={(e) => onSourceChange(e.target.value)}>
+              {sources.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ArrowRight size={16} className="mb-2 text-gray-500" />
+          <label>
+            <span className="label">{t('sync.to')}</span>
+            <select className="input" value={target} onChange={(e) => onTargetChange(e.target.value)}>
+              {targets.map((env) => (
+                <option key={env.id} value={env.id} disabled={!env.reachable}>
+                  {env.name}
+                  {env.reachable ? '' : ` ${t('sync.offline')}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div>
+          <p className="text-gray-300">
         {rich(merge ? 'link.introMerge' : 'link.intro', { target: targetName, source: sourceName, noSql: <b>{t('link.noSql')}</b> })}
       </p>
       {match ? (
@@ -342,8 +408,8 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
           {t('link.noMatch', { target: targetName, source: sourceName })}
         </p>
       )}
-      <div className="mt-3 grid grid-cols-[1fr_auto] items-end gap-3">
-        <label>
+      <div className="mt-3">
+        <label className="block">
           <span className="label">{t('link.commitOf', { source: sourceName })}</span>
           <select className="input" value={commit} onChange={(e) => setCommit(e.target.value)}>
             {history.map((c) => (
@@ -354,13 +420,6 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
             ))}
           </select>
         </label>
-        <button className="btn btn-primary" disabled={busy || !commit} onClick={() => void link()}>
-          <Link2 size={14} /> {busy
-            ? t(merge ? 'link.merging' : 'link.linking')
-            : merge
-              ? t('link.mergeButton', { target: targetName, hash: shortHash(commit) })
-              : t('link.button', { hash: shortHash(commit) })}
-        </button>
       </div>
       {chosen && after > 0 && (
         <p className="mt-2 text-xs text-gray-400">
@@ -401,6 +460,8 @@ function LinkPanel({ comparison, history, sourceName, targetName, onLinked }: Li
       {error && (
         <p className="mt-2 whitespace-pre-wrap rounded-md border border-red-800 bg-red-950/40 px-3 py-2 text-red-200">{error}</p>
       )}
-    </div>
+        </div>
+      </div>
+    </Modal>
   );
 }

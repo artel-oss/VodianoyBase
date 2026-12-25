@@ -10,9 +10,11 @@ interface Props {
   footer?: ReactNode;
   /** Tailwind max-width class */
   width?: string;
+  /** hide the header X (e.g. a focused action flow where the primary button is in the footer) */
+  hideClose?: boolean;
 }
 
-export function Modal({ title, subtitle, onClose, children, footer, width = 'max-w-3xl' }: Props) {
+export function Modal({ title, subtitle, onClose, children, footer, width = 'max-w-3xl', hideClose = false }: Props) {
   const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,9 +42,11 @@ export function Modal({ title, subtitle, onClose, children, footer, width = 'max
             <h2 className="text-[15px] font-semibold text-gray-100">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs text-gray-400">{subtitle}</p>}
           </div>
-          <button className="btn btn-ghost h-7 px-1.5" onClick={onClose} aria-label={t('common.close')}>
-            <X size={16} />
-          </button>
+          {!hideClose && (
+            <button className="btn btn-ghost h-7 px-1.5" onClick={onClose} aria-label={t('common.close')}>
+              <X size={16} />
+            </button>
+          )}
         </header>
         <div className="min-h-0 flex-1 overflow-auto px-5 py-4">{children}</div>
         {footer && <footer className="flex items-center gap-2 border-t border-kraken-line px-5 py-3">{footer}</footer>}
